@@ -1,0 +1,28 @@
+{
+    "id": 95313820,
+    "name": "VERMILION",
+    "subtitle": "Meltdown v2",
+    "author": "Yakimaru",
+    "verifier": "itzniw",
+    "aredl": "#1090",
+    "verificationDate": "",
+    "tags": [],
+    "filters": [
+        "2.1",
+        "long",
+        "ship",
+        "wave",
+        "overall"
+    ],
+    "verification": "https://youtu.be/bMH4psfW-K4",
+    "percentToQualify": "60",
+    "positionHistory": [
+        {
+            "date": "29-11-2026",
+            "change": null,
+            "position": 49,
+            "reason": "Placed VERMILION at #49"
+        }
+    ],
+    "records": []
+}
