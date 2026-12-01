@@ -6431,6 +6431,8 @@
       "players": {
         "cauri": {
           "total": 5887.716,
+          "levelPoints": 5887.716,
+          "achievementPoints": 0,
           "levelCount": 67,
           "levels": {
             "NOMAD": {
@@ -6705,6 +6707,8 @@
         },
         "itzniw": {
           "total": 2766.407,
+          "levelPoints": 2766.407,
+          "achievementPoints": 0,
           "levelCount": 53,
           "levels": {
             "FIREPOWER": {
@@ -6923,6 +6927,8 @@
         },
         "ExoRK28": {
           "total": 951.522,
+          "levelPoints": 951.522,
+          "achievementPoints": 0,
           "levelCount": 18,
           "levels": {
             "QUANTUM PROCESSING": {
@@ -7003,6 +7009,8 @@
         },
         "Ninjedu": {
           "total": 402.497,
+          "levelPoints": 402.497,
+          "achievementPoints": 0,
           "levelCount": 13,
           "levels": {
             "REVERENCE": {
@@ -7064,6 +7072,8 @@
         },
         "Lolencio04": {
           "total": 116.574,
+          "levelPoints": 116.574,
+          "achievementPoints": 0,
           "levelCount": 3,
           "levels": {
             "FALLING UP": {
@@ -7082,6 +7092,8 @@
         },
         "Quino_00": {
           "total": 12.599,
+          "levelPoints": 12.599,
+          "achievementPoints": 0,
           "levelCount": 1,
           "levels": {
             "ACU": {
