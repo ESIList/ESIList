@@ -794,3 +794,135 @@
     font-size: 0.9rem;
     font-weight: 700;
 }
+
+.admin-records-achievement-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 1rem;
+}
+
+.admin-records-achievement-panel,
+.admin-records-achievement-form,
+.admin-records-achievement-award-form {
+    display: grid;
+    gap: 0.85rem;
+}
+
+.admin-records-achievement-panel {
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid var(--color-background-hover);
+    border-radius: 0.75rem;
+    background: var(--color-surface);
+}
+
+.admin-records-achievement-panel h2 {
+    font-size: 1.15rem;
+}
+
+.admin-records-achievement-panel label {
+    display: grid;
+    min-width: 0;
+    gap: 0.35rem;
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+
+.admin-records-achievement-panel input:not([type="checkbox"]),
+.admin-records-achievement-panel select,
+.admin-records-achievement-panel textarea {
+    width: 100%;
+    min-height: 2.5rem;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--color-background-hover);
+    border-radius: 0.4rem;
+    background: var(--color-background);
+    color: var(--color-on-background);
+    font: inherit;
+}
+
+.admin-records-achievement-panel textarea {
+    resize: vertical;
+}
+
+.admin-records-achievement-inline-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 0.6fr) minmax(0, 1fr);
+    gap: 0.7rem;
+}
+
+.admin-records-achievement-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.admin-records-achievement-list,
+.admin-records-achievement-earned {
+    display: grid;
+    gap: 0.6rem;
+}
+
+.admin-records-achievement-entry {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.8rem;
+    padding: 0.75rem;
+    border: 1px solid var(--color-background-hover);
+    border-radius: 0.55rem;
+    background: var(--color-background);
+}
+
+.admin-records-achievement-entry > div:first-child {
+    min-width: 0;
+}
+
+.admin-records-achievement-entry p,
+.admin-records-achievement-entry small {
+    display: block;
+    margin-top: 0.25rem;
+    overflow-wrap: anywhere;
+}
+
+.admin-records-achievement-entry small {
+    opacity: 0.75;
+}
+
+.admin-records-achievement-status,
+.admin-records-achievement-earned {
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--color-background-hover);
+}
+
+.admin-records-achievement-earned ul {
+    display: grid;
+    gap: 0.4rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.admin-records-achievement-earned li {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+@media (max-width: 800px) {
+    .admin-records-achievement-columns {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 520px) {
+    .admin-records-achievement-entry {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .admin-records-achievement-inline-fields {
+        grid-template-columns: 1fr;
+    }
+}

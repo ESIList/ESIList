@@ -3,7 +3,10 @@ name: Update leaderboard snapshots
 on:
   push:
     paths:
+      - 'data/*.json'
+      - '!data/_*.json'
       - 'data/_list.json'
+      - 'data/_achievements.json'
   repository_dispatch:
     types:
       - update-leaderboard-snapshots

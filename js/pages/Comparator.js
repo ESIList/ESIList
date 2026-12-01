@@ -202,6 +202,8 @@ export default {
             return [
                 { label: 'Leaderboard rank', key: 'rank', compareKey: 'rank', direction: 'lower' },
                 { label: 'Total points', key: 'totalPoints', compareKey: 'totalPoints', direction: 'higher' },
+                { label: 'Level points', key: 'levelPoints', compareKey: 'levelPoints', direction: 'higher' },
+                { label: 'Achievement points', key: 'achievementPoints', compareKey: 'achievementPoints', direction: 'higher' },
                 { label: 'Verified levels', key: 'verifiedCount', compareKey: 'verifiedCount', direction: 'higher' },
                 { label: 'Completed levels', key: 'completedCount', compareKey: 'completedCount', direction: 'higher' },
                 { label: 'Progress entries', key: 'progressCount', compareKey: 'progressCount', direction: 'higher' },
@@ -263,6 +265,8 @@ export default {
                         rank: index + 1,
                         profile,
                         totalPoints: profile.total,
+                        levelPoints: profile.levelPoints,
+                        achievementPoints: profile.achievementPoints,
                         verifiedCount: profile.verified.length,
                         completedCount: profile.completed.length,
                         progressCount: profile.progressed.length,

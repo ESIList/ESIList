@@ -75,11 +75,19 @@ a unique, randomly generated password before making the editor available.
 
 The login has an approximate limit of five attempts per IP per minute per
 Cloudflare location; it is not a substitute for a strong password. The editor
-has four sections: **Verifications** manages runs and progress for levels not
+has five sections: **Verifications** manages runs and progress for levels not
 yet on the list, while **Records** shows every listed level, including levels
-without records, and manages its completions and progress. **Changelog** adds
-and removes dated updates displayed on the Changelog page. **Site settings**
-updates the version label shown in the header, stored in `data/_site_config.json`.
+without records, and manages its completions and progress. **Achievements**
+manages the public catalog, point values, automatic thresholds, and per-player
+grants, revocations, or restored automatic eligibility in `data/_achievements.json`.
+Automatic rules can use completed levels (including verified levels), verified
+level count, base leaderboard points, or a top-N base leaderboard rank.
+Achievement points are added to level points for the public leaderboard order
+and total, while their subtotal remains visible separately on player profiles.
+Automatic point and rank rules use the base leaderboard before achievement
+points are added, preventing circular eligibility. **Changelog** adds and removes dated updates
+displayed on the Changelog page. **Site settings** updates the version label
+shown in the header, stored in `data/_site_config.json`.
 
 Creating, moving, or deleting a listed level updates `data/_list.json` and
 adds position-history entries for every level whose rank changes. Deleting a
@@ -90,14 +98,15 @@ relevant index has not changed elsewhere before applying deletions; reload and
 retry if another update has landed. Each save is committed directly to the
 configured GitHub branch.
 
-Changes to `data/_list.json` automatically trigger the
+Changes to level data or `data/_achievements.json` automatically trigger the
 `Update leaderboard snapshots` workflow. It recalculates the current day's
-player snapshot and replaces that date if one already exists, preserving
-snapshots from earlier dates. It can also be started manually from the Actions
+combined player-points snapshot and replaces that date if one already exists,
+preserving snapshots from earlier dates. It can also be started manually from the Actions
 tab or requested from **Site settings** in the admin page. If another commit
 reaches the branch during an update, the workflow recalculates from the latest
 branch and retries the snapshot push up to three times. The workflow needs
-Actions write permission for repository contents.
+Actions write permission for repository contents. Historical snapshots from
+before achievements were introduced are not retroactively recalculated.
 
 Verification entries can be reordered from their position field. Listed levels
 can also be swapped directly, with `Placed [level] at #[position]` history

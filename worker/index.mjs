@@ -11,6 +11,53 @@ function isValidChangelogDate(value) {
         date.getUTCDate() === day;
 }
 
+function isValidAchievementData(value) {
+    if (!value || Array.isArray(value) || typeof value !== 'object' ||
+        !Array.isArray(value.achievements) || value.achievements.length > 500 ||
+        !Array.isArray(value.awards) || value.awards.length > 10_000) {
+        return false;
+    }
+
+    const ids = new Set();
+    for (const achievement of value.achievements) {
+        if (!achievement || Array.isArray(achievement) || typeof achievement !== 'object' ||
+            typeof achievement.id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,59}$/.test(achievement.id) ||
+            ids.has(achievement.id) ||
+            typeof achievement.name !== 'string' || !achievement.name.trim() || achievement.name.length > 100 ||
+            typeof achievement.description !== 'string' || !achievement.description.trim() ||
+            achievement.description.length > 500 ||
+            typeof achievement.icon !== 'string' || !achievement.icon.trim() || achievement.icon.length > 16 ||
+            !Number.isSafeInteger(achievement.points) || achievement.points < 0 || achievement.points > 100_000) {
+            return false;
+        }
+        ids.add(achievement.id);
+
+        if (achievement.rule !== null) {
+            if (!achievement.rule || Array.isArray(achievement.rule) || typeof achievement.rule !== 'object' ||
+                !['completed', 'verified', 'points', 'rank'].includes(achievement.rule.type) ||
+                !Number.isSafeInteger(achievement.rule.threshold) ||
+                achievement.rule.threshold < 1 ||
+                achievement.rule.threshold > (achievement.rule.type === 'rank' ? 300 : 1_000_000)) {
+                return false;
+            }
+        }
+    }
+
+    const awardKeys = new Set();
+    for (const award of value.awards) {
+        if (!award || Array.isArray(award) || typeof award !== 'object' ||
+            typeof award.player !== 'string' || !award.player.trim() || award.player.length > 100 ||
+            !ids.has(award.achievementId) || typeof award.granted !== 'boolean') {
+            return false;
+        }
+        const key = `${award.player.trim().toLowerCase()}:${award.achievementId}`;
+        if (awardKeys.has(key)) return false;
+        awardKeys.add(key);
+    }
+
+    return true;
+}
+
 function jsonResponse(body, status, corsHeaders) {
     return new Response(JSON.stringify(body), {
         status,
@@ -105,10 +152,11 @@ function parseAllowedFile(file) {
     const isRunsList = file.path === 'data/runs/_runs.json';
     const isChangelog = file.path === 'data/_changelog.json';
     const isSiteConfig = file.path === 'data/_site_config.json';
+    const isAchievements = file.path === 'data/_achievements.json';
     const isLevel = /^data\/[A-Za-z0-9][A-Za-z0-9 _'-]{0,99}\.json$/.test(file.path);
     const isRun = /^data\/runs\/[A-Za-z0-9][A-Za-z0-9 _'-]{0,99}\.json$/.test(file.path);
-    if (!isList && !isRunsList && !isChangelog && !isSiteConfig && !isLevel && !isRun) {
-        throw new Error('Only level, verification, changelog, site settings, and index JSON files can be changed.');
+    if (!isList && !isRunsList && !isChangelog && !isSiteConfig && !isAchievements && !isLevel && !isRun) {
+        throw new Error('Only level, verification, changelog, site settings, achievement, and index JSON files can be changed.');
     }
     if (textEncoder.encode(file.content).length > maxFileSize) throw new Error('A JSON file exceeds the 180 KB limit.');
 
@@ -139,6 +187,10 @@ function parseAllowedFile(file) {
             typeof parsed.version !== 'string' || !parsed.version.trim() || parsed.version.length > 80) {
             throw new Error('Site settings must include a version string of up to 80 characters.');
         }
+    } else if (isAchievements) {
+        if (!isValidAchievementData(parsed)) {
+            throw new Error('Achievement data must contain valid definitions and player awards.');
+        }
     } else if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object' ||
         typeof parsed.name !== 'string' || !Array.isArray(parsed.records) ||
         (isRun && !Number.isSafeInteger(parsed.id))) {
@@ -168,7 +220,7 @@ async function githubRequest(url, env, options = {}) {
     return body;
 }
 
-async function saveFiles(files, deletePaths, expectedIndexes, expectedChangelog, env) {
+async function saveFiles(files, deletePaths, expectedIndexes, expectedChangelog, expectedAchievements, env) {
     if (!env.GITHUB_TOKEN) throw new Error('The records service is missing its GitHub token.');
     const [owner, repository] = (env.GITHUB_REPOSITORY || '').split('/');
     if (!owner || !repository || !env.GITHUB_BRANCH) throw new Error('The GitHub repository is not configured.');
@@ -227,6 +279,20 @@ async function saveFiles(files, deletePaths, expectedIndexes, expectedChangelog,
         ));
         if (JSON.stringify(latestChangelog) !== JSON.stringify(expectedChangelog)) {
             const error = new Error('The changelog changed while it was being edited.');
+            error.status = 422;
+            throw error;
+        }
+    }
+    if (expectedAchievements) {
+        const latestAchievementsResponse = await githubRequest(
+            `${api}/contents/data/_achievements.json?ref=${branch}`,
+            env,
+        );
+        const latestAchievements = JSON.parse(new TextDecoder().decode(
+            Uint8Array.from(atob(latestAchievementsResponse.content.replace(/\n/g, '')), (character) => character.charCodeAt(0)),
+        ));
+        if (JSON.stringify(latestAchievements) !== JSON.stringify(expectedAchievements)) {
+            const error = new Error('The achievement data changed while it was being edited.');
             error.status = 422;
             throw error;
         }
@@ -403,8 +469,15 @@ export default {
                     (entry.featured === undefined || typeof entry.featured === 'boolean')))) {
                 return jsonResponse({ error: 'The expected changelog is invalid.' }, 400, corsHeaders);
             }
+            const expectedAchievements = body.expectedAchievements;
+            if (expectedAchievements !== undefined && !isValidAchievementData(expectedAchievements)) {
+                return jsonResponse({ error: 'The expected achievement data is invalid.' }, 400, corsHeaders);
+            }
             if (expectedChangelog && !body.files.some((file) => file.path === 'data/_changelog.json')) {
                 return jsonResponse({ error: 'An expected changelog requires an updated changelog file.' }, 400, corsHeaders);
+            }
+            if (expectedAchievements && !body.files.some((file) => file.path === 'data/_achievements.json')) {
+                return jsonResponse({ error: 'Expected achievement data requires an updated achievement file.' }, 400, corsHeaders);
             }
 
             try {
@@ -434,7 +507,7 @@ export default {
                         return jsonResponse({ error: 'An expected index requires an updated index file.' }, 400, corsHeaders);
                     }
                 }
-                const commit = await saveFiles(files, deletePaths, expectedIndexes, expectedChangelog, env);
+                const commit = await saveFiles(files, deletePaths, expectedIndexes, expectedChangelog, expectedAchievements, env);
                 return jsonResponse({ commit }, 200, corsHeaders);
             } catch (error) {
                 const status = error.status === 422 ? 409 : error.status ? 502 : 400;

@@ -1,4 +1,5 @@
 import { calculateLeaderboard } from './scoring.mjs';
+import { applyAchievementPoints, validateAchievementData } from './achievements.mjs';
 
 const dir = '/data';
 
@@ -72,6 +73,19 @@ export async function fetchEditors() {
     }
 }
 
+export async function fetchAchievements() {
+    try {
+        const response = await fetch(`${dir}/_achievements.json`, { cache: 'no-store' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const achievements = await response.json();
+        if (!validateAchievementData(achievements)) throw new Error('Invalid achievement data.');
+        return achievements;
+    } catch (error) {
+        console.error('Failed to load achievements.', error);
+        return null;
+    }
+}
+
 export async function fetchPlayerHistory(playerName) {
     try {
         const snapshotsResult = await fetch(`${dir}/_point_snapshots.json`);
@@ -88,8 +102,12 @@ export async function fetchPlayerHistory(playerName) {
     }
 }
 
-export async function fetchLeaderboard(levelList) {
+export async function fetchLeaderboard(levelList, achievementData) {
     const list = levelList || await fetchList();
+    const achievements = achievementData === undefined
+        ? await fetchAchievements()
+        : achievementData;
+    if (!achievements) throw new Error('Achievement data could not be loaded.');
 
     const errs = [];
     const levels = list.map(([level, err], rank) => {
@@ -100,7 +118,10 @@ export async function fetchLeaderboard(levelList) {
         return { ...level, rank: rank + 1 };
     });
 
-    const res = calculateLeaderboard(levels, list.length);
+    const res = applyAchievementPoints(
+        calculateLeaderboard(levels, list.length),
+        achievements,
+    );
 
     const allLevels = levels
         .filter(Boolean)
@@ -118,5 +139,5 @@ export async function fetchLeaderboard(levelList) {
             records: Array.isArray(level.records) ? level.records : [],
         }));
 
-    return [res.sort((a, b) => b.total - a.total), errs, allLevels];
+    return [res, errs, allLevels];
 }

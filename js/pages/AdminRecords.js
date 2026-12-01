@@ -1,6 +1,7 @@
 import { recordsApiUrl } from '../admin/config.js';
 import filterRegistry, { normalizeFilterId } from '../components/List/Filters.js';
-import { fetchList, fetchRuns } from '../content.js';
+import { fetchLeaderboard, fetchList, fetchRuns } from '../content.js';
+import { validateAchievementData, normalizeAchievementPlayer, calculatePlayerAchievements, achievementRuleTypes } from '../achievements.mjs';
 import { store } from '../main.js';
 
 const levelNamePattern = /^[A-Za-z0-9][A-Za-z0-9 _'-]{0,99}$/;
@@ -57,6 +58,22 @@ function withPositionChange(level, oldPosition, newPosition, reason, date) {
 function levelFileContent(level) {
     const { path, rank, unavailable, ...data } = level;
     return JSON.stringify(data, null, 4);
+}
+
+function emptyAchievement() {
+    return {
+        id: '',
+        name: '',
+        description: '',
+        icon: '🏆',
+        points: '10',
+        ruleType: '',
+        ruleThreshold: '1',
+    };
+}
+
+function emptyAchievementData() {
+    return { achievements: [], awards: [] };
 }
 
 export default {
@@ -186,7 +203,7 @@ export default {
                         <section class="admin-records-site-settings-action">
                             <div>
                                 <h2>{{ $t('Leaderboard history') }}</h2>
-                                <p>{{ $t('Recalculate the current player points snapshot using the latest level order.') }}</p>
+                                <p>{{ $t('Recalculate today’s leaderboard snapshot using current levels and achievement points.') }}</p>
                             </div>
                             <button
                                 class="admin-records-button admin-records-button-secondary"
@@ -197,6 +214,104 @@ export default {
                                 {{ $t('Refresh leaderboard graph') }}
                             </button>
                         </section>
+                    </section>
+                    <section v-else-if="selectedCategory === 'achievements'" class="admin-records-achievements">
+                        <div class="admin-records-achievement-columns">
+                            <section class="admin-records-achievement-panel">
+                                <form class="admin-records-achievement-form" @submit.prevent="saveAchievement">
+                                    <h2>{{ $t(achievementEditingId ? 'Edit achievement' : 'Create achievement') }}</h2>
+                                    <label>
+                                        {{ $t('Achievement ID') }}
+                                        <input v-model.trim="achievementDraft.id" maxlength="60" pattern="[a-z0-9][a-z0-9-]*" required :disabled="busy || Boolean(achievementEditingId)">
+                                    </label>
+                                    <label>
+                                        {{ $t('Achievement name') }}
+                                        <input v-model.trim="achievementDraft.name" maxlength="100" required :disabled="busy">
+                                    </label>
+                                    <label>
+                                        {{ $t('Description') }}
+                                        <textarea v-model.trim="achievementDraft.description" maxlength="500" rows="3" required :disabled="busy"></textarea>
+                                    </label>
+                                    <div class="admin-records-achievement-inline-fields">
+                                        <label>
+                                            {{ $t('Icon (emoji)') }}
+                                            <input v-model.trim="achievementDraft.icon" maxlength="16" required :disabled="busy">
+                                        </label>
+                                        <label>
+                                            {{ $t('Achievement points') }}
+                                            <input v-model.number="achievementDraft.points" type="number" min="0" max="100000" step="1" required :disabled="busy">
+                                        </label>
+                                    </div>
+                                    <label>
+                                        {{ $t('Award rule') }}
+                                        <select v-model="achievementDraft.ruleType" :disabled="busy">
+                                            <option value="">{{ $t('Manual award only') }}</option>
+                                            <option v-for="rule in achievementRuleTypes" :key="rule.id" :value="rule.id">{{ $t(rule.label) }}</option>
+                                        </select>
+                                    </label>
+                                    <label v-if="achievementDraft.ruleType">
+                                        {{ $t('Rule threshold') }}
+                                        <input v-model.number="achievementDraft.ruleThreshold" type="number" min="1" :max="achievementDraft.ruleType === 'rank' ? 300 : 1000000" step="1" required :disabled="busy">
+                                    </label>
+                                    <div class="admin-records-achievement-actions">
+                                        <button class="admin-records-button" type="submit" :disabled="busy">{{ $t(achievementEditingId ? 'Save achievement' : 'Create achievement') }}</button>
+                                        <button v-if="achievementEditingId" class="admin-records-button admin-records-button-secondary" type="button" @click="cancelAchievementEdit" :disabled="busy">{{ $t('Cancel') }}</button>
+                                    </div>
+                                </form>
+
+                                <div class="admin-records-achievement-list">
+                                    <h2>{{ $t('Achievement catalog') }} ({{ achievementData.achievements.length }})</h2>
+                                    <p v-if="!achievementData.achievements.length" class="admin-records-hint">{{ $t('No achievements have been created yet.') }}</p>
+                                    <article v-for="achievement in achievementData.achievements" :key="achievement.id" class="admin-records-achievement-entry">
+                                        <div>
+                                            <strong>{{ achievement.icon }} {{ achievement.name }}</strong>
+                                            <p>{{ achievement.description }}</p>
+                                            <small>{{ achievement.id }} · {{ achievement.points }} {{ $t('Achievement points') }} · {{ achievement.rule ? $t(achievementRuleTypes.find(rule => rule.id === achievement.rule.type)?.label || 'Automatic') : $t('Manual award only') }}</small>
+                                        </div>
+                                        <div class="admin-records-achievement-actions">
+                                            <button class="admin-records-button admin-records-button-secondary" type="button" @click="editAchievement(achievement)" :disabled="busy">{{ $t('Edit') }}</button>
+                                            <button class="admin-records-button admin-records-button-danger" type="button" @click="deleteAchievement(achievement)" :disabled="busy">{{ $t('Delete') }}</button>
+                                        </div>
+                                    </article>
+                                </div>
+                            </section>
+
+                            <section class="admin-records-achievement-panel">
+                                <h2>{{ $t('Manage player achievements') }}</h2>
+                                <p class="admin-records-hint">{{ $t('Automatic achievements use base leaderboard points and rank before achievement points are added. Completed-level thresholds include verified levels. Admin overrides can grant, revoke, or restore rule-based eligibility.') }}</p>
+                                <div class="admin-records-achievement-award-form">
+                                    <label>
+                                        {{ $t('Player') }}
+                                        <input v-model.trim="achievementPlayerName" list="achievement-player-options" maxlength="100" :disabled="busy">
+                                        <datalist id="achievement-player-options">
+                                            <option v-for="player in achievementPlayers" :key="player.user" :value="player.user"></option>
+                                        </datalist>
+                                    </label>
+                                    <label>
+                                        {{ $t('Achievement') }}
+                                        <select v-model="selectedAchievementId" :disabled="busy || !achievementData.achievements.length">
+                                            <option value="">{{ $t('Select achievement') }}</option>
+                                            <option v-for="achievement in achievementData.achievements" :key="achievement.id" :value="achievement.id">{{ achievement.icon }} {{ achievement.name }}</option>
+                                        </select>
+                                    </label>
+                                    <div class="admin-records-achievement-actions">
+                                        <button class="admin-records-button" type="button" @click="setPlayerAchievement(true)" :disabled="busy || !selectedAchievementId || !achievementPlayerName.trim() || selectedPlayerAchievementIsEarned">{{ $t('Grant achievement') }}</button>
+                                        <button class="admin-records-button admin-records-button-danger" type="button" @click="setPlayerAchievement(false)" :disabled="busy || !selectedAchievementId || !achievementPlayerName.trim() || !selectedPlayerAchievementIsEarned">{{ $t('Revoke achievement') }}</button>
+                                        <button class="admin-records-button admin-records-button-secondary" type="button" @click="setPlayerAchievement(null)" :disabled="busy || !selectedAchievementId || !achievementPlayerName.trim() || !selectedPlayerAchievementOverride">{{ $t('Restore default status') }}</button>
+                                    </div>
+                                </div>
+                                <div v-if="selectedAchievementId && achievementPlayerName.trim()" class="admin-records-achievement-status">
+                                    <h3>{{ $t('Current status for {player}', { player: achievementPlayerName }) }}</h3>
+                                    <p>{{ selectedPlayerAchievementStatus }}</p>
+                                </div>
+                                <div v-if="playerAchievementResults.achievements.length" class="admin-records-achievement-earned">
+                                    <h3>{{ $t('Earned achievements') }} · {{ playerAchievementResults.totalPoints }} {{ $t('Achievement points') }}</h3>
+                                    <ul>
+                                        <li v-for="achievement in playerAchievementResults.achievements" :key="achievement.id">{{ achievement.icon }} {{ achievement.name }} <span>+{{ achievement.points }}</span></li>
+                                    </ul>
+                                </div>
+                            </section>
+                        </div>
                     </section>
                     <div v-else class="admin-records-workspace">
                         <aside class="admin-records-sidebar">
@@ -361,10 +476,6 @@ export default {
                                     </label>
                                     <p v-if="!visibleFilterOptions.length" class="admin-records-hint">{{ $t('No filters match this search.') }}</p>
                                 </div>
-                                <label class="admin-records-field-wide">
-                                    {{ $t('Other filters (one per line)') }}
-                                    <textarea v-model="customFiltersText" rows="2" :disabled="busy"></textarea>
-                                </label>
                             </div>
                         </section>
 
@@ -486,6 +597,7 @@ export default {
             { id: 'records', label: 'Records' },
             { id: 'changelog', label: 'Changelog' },
             { id: 'site-settings', label: 'Site settings' },
+            { id: 'achievements', label: 'Achievements' },
         ],
         selectedCategory: 'verifications',
         levels: [],
@@ -502,7 +614,7 @@ export default {
         filterOptions: filterRegistry,
         filterSearch: '',
         selectedFilterIds: [],
-        customFiltersText: '',
+        customFilters: [],
         runForm: emptyRun(),
         isNewLevel: false,
         busy: false,
@@ -529,6 +641,14 @@ export default {
         editingChangelogFeatured: false,
         siteVersionDraft: store.version,
         siteSettingsLoaded: false,
+        achievementRuleTypes,
+        achievementData: emptyAchievementData(),
+        achievementDataLoaded: false,
+        achievementDraft: emptyAchievement(),
+        achievementEditingId: '',
+        achievementPlayerName: '',
+        selectedAchievementId: '',
+        achievementPlayers: [],
     }),
     computed: {
         categoryItems() {
@@ -576,6 +696,44 @@ export default {
             return this.selectedCategory === 'verifications'
                 ? this.runForm.records
                 : this.levelForm.records;
+        },
+        selectedAchievementPlayer() {
+            const name = normalizeAchievementPlayer(this.achievementPlayerName);
+            return this.achievementPlayers.find((player) =>
+                normalizeAchievementPlayer(player.user) === name,
+            ) || null;
+        },
+        selectedPlayerAchievementOverride() {
+            return this.achievementData.awards.some((award) =>
+                normalizeAchievementPlayer(award.player) === normalizeAchievementPlayer(this.achievementPlayerName) &&
+                award.achievementId === this.selectedAchievementId,
+            );
+        },
+        selectedPlayerAchievementIsEarned() {
+            const override = this.achievementData.awards.find((award) =>
+                normalizeAchievementPlayer(award.player) === normalizeAchievementPlayer(this.achievementPlayerName) &&
+                award.achievementId === this.selectedAchievementId,
+            );
+            return override
+                ? override.granted
+                : this.playerAchievementResults.achievements.some((item) => item.id === this.selectedAchievementId);
+        },
+        playerAchievementResults() {
+            if (!this.selectedAchievementPlayer) return { achievements: [], totalPoints: 0 };
+            const rank = this.selectedAchievementPlayer.baseRank;
+            return calculatePlayerAchievements(this.achievementData, this.selectedAchievementPlayer, rank);
+        },
+        selectedPlayerAchievementStatus() {
+            const achievement = this.achievementData.achievements.find((item) => item.id === this.selectedAchievementId);
+            if (!achievement) return this.$t('Select an achievement to view its status.');
+            const override = this.achievementData.awards.find((award) =>
+                normalizeAchievementPlayer(award.player) === normalizeAchievementPlayer(this.achievementPlayerName) &&
+                award.achievementId === achievement.id,
+            );
+            const earned = this.playerAchievementResults.achievements.some((item) => item.id === achievement.id);
+            if (override) return override.granted ? this.$t('Granted by an admin.') : this.$t('Revoked by an admin.');
+            if (earned) return this.$t('Earned automatically.');
+            return achievement.rule ? this.$t('Not earned yet.') : this.$t('Not granted.');
         },
     },
     async mounted() {
@@ -681,6 +839,7 @@ export default {
             this.success = '';
             if (category === 'changelog') await this.loadChangelog();
             if (category === 'site-settings') await this.loadSiteSettings();
+            if (category === 'achievements') await this.loadAchievements();
         },
         async selectItem(item) {
             this.selectedName = item.path;
@@ -755,6 +914,161 @@ export default {
                 this.busy = false;
             }
         },
+        async loadAchievements() {
+            this.busy = true;
+            this.error = '';
+            try {
+                const response = await fetch('/data/_achievements.json', { cache: 'no-store' });
+                if (!response.ok) throw new Error(this.$t('Could not load achievements.'));
+                const data = await response.json();
+                if (!validateAchievementData(data)) throw new Error(this.$t('Achievement data is invalid.'));
+                const leaderboardResult = await fetchLeaderboard(undefined, data);
+                this.achievementData = data;
+                this.achievementDataLoaded = true;
+                this.achievementPlayers = leaderboardResult[0];
+                if (!this.selectedAchievementId && data.achievements.length) {
+                    this.selectedAchievementId = data.achievements[0].id;
+                }
+            } catch (error) {
+                this.achievementDataLoaded = false;
+                this.error = error.message || this.$t('Could not load achievements.');
+            } finally {
+                this.busy = false;
+            }
+        },
+        async saveAchievementData(updated) {
+            if (!this.achievementDataLoaded) throw new Error(this.$t('Could not load achievements.'));
+            if (!validateAchievementData(updated)) throw new Error(this.$t('Achievement data is invalid.'));
+            await this.request('/api/files', {
+                method: 'POST',
+                body: JSON.stringify({
+                    files: [{
+                        path: 'data/_achievements.json',
+                        content: JSON.stringify(updated, null, 4),
+                    }],
+                    expectedAchievements: this.achievementData,
+                }),
+            });
+            this.achievementData = updated;
+            this.success = this.$t('Achievement changes saved.');
+        },
+        async saveAchievement() {
+            this.busy = true;
+            this.error = '';
+            this.success = '';
+            try {
+                const id = this.achievementDraft.id.trim();
+                const name = this.achievementDraft.name.trim();
+                const description = this.achievementDraft.description.trim();
+                const icon = this.achievementDraft.icon.trim();
+                const points = Number(this.achievementDraft.points);
+                const threshold = Number(this.achievementDraft.ruleThreshold);
+                if (!/^[a-z0-9][a-z0-9-]{0,59}$/.test(id)) {
+                    throw new Error(this.$t('Use a lowercase achievement ID with letters, numbers, or hyphens.'));
+                }
+                if (this.achievementData.achievements.some((item) =>
+                    item.id === id && item.id !== this.achievementEditingId,
+                )) {
+                    throw new Error(this.$t('Achievement IDs must be unique.'));
+                }
+                if (!name || name.length > 100 || !description || description.length > 500 ||
+                    !icon || icon.length > 16 || !Number.isSafeInteger(points) || points < 0 || points > 100_000) {
+                    throw new Error(this.$t('Complete the achievement fields with valid values.'));
+                }
+                const rule = this.achievementDraft.ruleType
+                    ? { type: this.achievementDraft.ruleType, threshold }
+                    : null;
+                const achievement = { id, name, description, icon, points, rule };
+                const previous = this.achievementEditingId;
+                const achievements = previous
+                    ? this.achievementData.achievements.map((item) => item.id === previous ? achievement : item)
+                    : [...this.achievementData.achievements, achievement];
+                const updated = { ...this.achievementData, achievements };
+                await this.saveAchievementData(updated);
+                this.achievementDraft = emptyAchievement();
+                this.achievementEditingId = '';
+                this.selectedAchievementId = id;
+            } catch (error) {
+                this.error = error.message;
+                this.success = '';
+            } finally {
+                this.busy = false;
+            }
+        },
+        editAchievement(achievement) {
+            this.achievementEditingId = achievement.id;
+            this.achievementDraft = {
+                id: achievement.id,
+                name: achievement.name,
+                description: achievement.description,
+                icon: achievement.icon,
+                points: String(achievement.points),
+                ruleType: achievement.rule?.type || '',
+                ruleThreshold: String(achievement.rule?.threshold || 1),
+            };
+            this.error = '';
+            this.success = '';
+        },
+        cancelAchievementEdit() {
+            this.achievementEditingId = '';
+            this.achievementDraft = emptyAchievement();
+        },
+        async deleteAchievement(achievement) {
+            if (!window.confirm(this.$t('Delete achievement {name}? Existing awards for it will also be removed.', {
+                name: achievement.name,
+            }))) return;
+            this.busy = true;
+            this.error = '';
+            this.success = '';
+            try {
+                const updated = {
+                    achievements: this.achievementData.achievements.filter((item) => item.id !== achievement.id),
+                    awards: this.achievementData.awards.filter((award) => award.achievementId !== achievement.id),
+                };
+                await this.saveAchievementData(updated);
+                if (this.achievementEditingId === achievement.id) this.cancelAchievementEdit();
+                if (this.selectedAchievementId === achievement.id) {
+                    this.selectedAchievementId = updated.achievements[0]?.id || '';
+                }
+            } catch (error) {
+                this.error = error.message;
+                this.success = '';
+            } finally {
+                this.busy = false;
+            }
+        },
+        async setPlayerAchievement(granted) {
+            const player = this.achievementPlayerName.trim();
+            const achievementId = this.selectedAchievementId;
+            if (!player || !achievementId) return;
+            const knownPlayer = this.selectedAchievementPlayer;
+            const canonicalName = knownPlayer?.user || player;
+            const playerKey = normalizeAchievementPlayer(canonicalName);
+            const existingIndex = this.achievementData.awards.findIndex((award) =>
+                normalizeAchievementPlayer(award.player) === playerKey &&
+                award.achievementId === achievementId,
+            );
+            const awards = [...this.achievementData.awards];
+            if (granted === null) {
+                if (existingIndex >= 0) awards.splice(existingIndex, 1);
+            } else {
+                const override = { player: canonicalName, achievementId, granted };
+                if (existingIndex >= 0) awards.splice(existingIndex, 1, override);
+                else awards.push(override);
+            }
+
+            this.busy = true;
+            this.error = '';
+            this.success = '';
+            try {
+                await this.saveAchievementData({ ...this.achievementData, awards });
+            } catch (error) {
+                this.error = error.message;
+                this.success = '';
+            } finally {
+                this.busy = false;
+            }
+        },
         async loadSelected() {
             if (!this.selectedName) return;
             this.busy = true;
@@ -806,10 +1120,11 @@ export default {
                     this.selectedFilterIds = filters
                         .map(normalizeFilterId)
                         .filter((filter) => knownFilterIds.has(filter));
-                    this.customFiltersText = filters
+                    this.customFilters = filters
                         .filter((filter) => !knownFilterIds.has(normalizeFilterId(filter)))
                         .map(String)
-                        .join('\n');
+                        .map((filter) => filter.trim())
+                        .filter(Boolean);
                     this.filterSearch = '';
                 }
             } catch {
@@ -818,7 +1133,7 @@ export default {
                 this.levelForm = emptyLevel();
                 this.runForm = emptyRun();
                 this.selectedFilterIds = [];
-                this.customFiltersText = '';
+                this.customFilters = [];
                 this.filterSearch = '';
             } finally {
                 this.busy = false;
@@ -861,7 +1176,7 @@ export default {
             this.selectedLevelPosition = this.newLevelRank;
             this.levelForm = emptyLevel(name);
             this.selectedFilterIds = [];
-            this.customFiltersText = '';
+            this.customFilters = [];
             this.filterSearch = '';
             this.runForm = emptyRun();
         },
@@ -893,7 +1208,7 @@ export default {
             this.runForm = emptyRun(name);
             this.levelForm = emptyLevel();
             this.selectedFilterIds = [];
-            this.customFiltersText = '';
+            this.customFilters = [];
             this.filterSearch = '';
         },
         addRecord() {
@@ -1086,16 +1401,12 @@ export default {
                         ...this.filterOptions
                             .filter(({ id }) => this.selectedFilterIds.includes(id))
                             .map(({ id }) => id),
-                        ...this.customFiltersText
-                            .split(/\r?\n/)
-                            .map((filter) => filter.trim())
-                            .filter(Boolean)
-                            .filter((filter, index, customFilters) =>
-                                !this.filterOptions.some(({ id }) => id === normalizeFilterId(filter)) &&
-                                customFilters.findIndex((candidate) =>
-                                    normalizeFilterId(candidate) === normalizeFilterId(filter),
-                                ) === index,
-                            ),
+                        ...this.customFilters.filter((filter, index, customFilters) =>
+                            !this.filterOptions.some(({ id }) => id === normalizeFilterId(filter)) &&
+                            customFilters.findIndex((candidate) =>
+                                normalizeFilterId(candidate) === normalizeFilterId(filter),
+                            ) === index,
+                        ),
                     ],
                     verification: this.levelForm.verification.trim(),
                     percentToQualify: String(percentToQualify),

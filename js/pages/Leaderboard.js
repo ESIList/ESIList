@@ -1,5 +1,6 @@
-import { fetchLeaderboard, fetchPlayerHistory } from '../content.js';
+import { fetchAchievements, fetchLeaderboard, fetchPlayerHistory } from '../content.js';
 import { localize } from '../util.js';
+import { calculatePlayerAchievements } from '../achievements.mjs';
 import Spinner from '../components/Spinner.js';
 import tags from "../components/List/Tags.js";
 import filterRegistry, { resolveFilter } from "../components/List/Filters.js";
@@ -23,6 +24,8 @@ export default {
         showingGlobalGraph: true,
         err: [],
         allLevels: [],
+        achievementData: null,
+        loadError: false,
         activePlayerSection: 'main',
         activeTagId: '',
         activeFilterId: '',
@@ -39,6 +42,9 @@ export default {
     template: `
         <main v-if="loading">
             <Spinner></Spinner>
+        </main>
+        <main v-else-if="loadError" class="page-leaderboard-container">
+            <p class="error" role="alert">{{ $t('Leaderboard data could not be loaded. Please try again later.') }}</p>
         </main>
         <main v-else class="page-leaderboard-container">
             <div class="page-leaderboard" :class="{ 'player-selected': !showingGlobalGraph }">
@@ -127,6 +133,7 @@ export default {
                             <div class="player-total-card">
                                 <span>{{ $t('Total points') }}</span>
                                 <strong>{{ localize(entry.total) }}</strong>
+                                <small>{{ $t('Level points') }}: {{ localize(entry.levelPoints) }}</small>
                             </div>
                         </section>
 
@@ -143,7 +150,28 @@ export default {
                                 <span>{{ $t('Progress entries') }}</span>
                                 <strong>{{ entry.progressed.length }}</strong>
                             </div>
+                            <div>
+                                <span>{{ $t('Achievement points') }}</span>
+                                <strong>{{ localize(entry.achievementPoints) }}</strong>
+                            </div>
                         </div>
+
+                        <section class="player-achievements" aria-labelledby="player-achievements-heading">
+                            <div class="player-achievements-heading">
+                                <h2 id="player-achievements-heading">{{ $t('Achievements') }}</h2>
+                            </div>
+                            <div v-if="entryAchievements.achievements.length" class="player-achievement-grid">
+                                <article v-for="achievement in entryAchievements.achievements" :key="achievement.id" class="player-achievement-card">
+                                    <span class="player-achievement-icon" aria-hidden="true">{{ achievement.icon }}</span>
+                                    <div>
+                                        <h3>{{ achievement.name }}</h3>
+                                        <p>{{ achievement.description }}</p>
+                                        <strong>+{{ localize(achievement.points) }} {{ $t('Achievement points') }}</strong>
+                                    </div>
+                                </article>
+                            </div>
+                            <p v-else class="player-detail-empty">{{ $t('No achievements earned yet.') }}</p>
+                        </section>
 
                         <div class="graph-container" v-if="entry.total > 0 && pointsOverTime.length > 0">
                             <canvas id="pointsChart"></canvas>
@@ -271,6 +299,10 @@ export default {
 
         entry() {
             return this.leaderboard[this.selected];
+        },
+
+        entryAchievements() {
+            return calculatePlayerAchievements(this.achievementData, this.entry, this.entry?.baseRank);
         },
 
         pointsOverTime() {
@@ -540,39 +572,48 @@ export default {
     },
 
     async mounted() {
-        const [leaderboard, err, allLevels] = await fetchLeaderboard();
-        
-        for (const entry of leaderboard) {
-            entry.history = await fetchPlayerHistory(entry.user);
-        }
-        
-        this.leaderboard = leaderboard;
-        this.err = err;
-        this.allLevels = allLevels;
-        const playerFromQuery = this.$route.query.player;
-        if (playerFromQuery) {
-            const index = this.leaderboard.findIndex(
-                entry => entry.user.toLowerCase() === playerFromQuery.toLowerCase()
-            );
-            if (index !== -1) {
-                this.selected = index;
-                this.showingGlobalGraph = false;
-            }
-        }
+        try {
+            const achievements = await fetchAchievements();
+            if (!achievements) throw new Error('Achievement data could not be loaded.');
+            const [leaderboard, err, allLevels] = await fetchLeaderboard(undefined, achievements);
+            this.achievementData = achievements;
 
-        this.loading = false;
-        console.log('allLevels sample:', this.allLevels[0]);
-        console.log('entry sample:', this.leaderboard[0]);
-        console.log('allLevels sample:', JSON.parse(JSON.stringify(this.allLevels[0])));
-        console.log('entry sample:', JSON.parse(JSON.stringify(this.leaderboard[0])));
-
-        this.$nextTick(() => {
-            if (this.showingGlobalGraph) {
-                this.renderGlobalChart();
-            } else {
-                this.renderChart();
+            for (const entry of leaderboard) {
+                entry.history = await fetchPlayerHistory(entry.user);
             }
-        });
+
+            this.leaderboard = leaderboard;
+            this.err = err;
+            this.allLevels = allLevels;
+            const playerFromQuery = this.$route.query.player;
+            if (playerFromQuery) {
+                const index = this.leaderboard.findIndex(
+                    entry => entry.user.toLowerCase() === playerFromQuery.toLowerCase()
+                );
+                if (index !== -1) {
+                    this.selected = index;
+                    this.showingGlobalGraph = false;
+                }
+            }
+
+            console.log('allLevels sample:', this.allLevels[0]);
+            console.log('entry sample:', this.leaderboard[0]);
+            console.log('allLevels sample:', JSON.parse(JSON.stringify(this.allLevels[0])));
+            console.log('entry sample:', JSON.parse(JSON.stringify(this.leaderboard[0])));
+
+            this.$nextTick(() => {
+                if (this.showingGlobalGraph) {
+                    this.renderGlobalChart();
+                } else {
+                    this.renderChart();
+                }
+            });
+        } catch (error) {
+            console.error('Failed to load leaderboard data.', error);
+            this.loadError = true;
+        } finally {
+            this.loading = false;
+        }
     },
 
     methods: {

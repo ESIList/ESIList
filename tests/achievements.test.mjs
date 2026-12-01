@@ -1,0 +1,160 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+    applyAchievementPoints,
+    calculatePlayerAchievements,
+    validateAchievementData,
+} from '../js/achievements.mjs';
+
+const player = {
+    user: 'Alice',
+    total: 250,
+    completed: [{ level: 'Example' }, { level: 'Other' }],
+    verified: [{ level: 'Verified example' }],
+    progressed: [],
+};
+
+const data = {
+    achievements: [
+        {
+            id: 'completions',
+            name: 'Two completions',
+            description: 'Complete three levels.',
+            icon: '🏆',
+            points: 15,
+            rule: { type: 'completed', threshold: 3 },
+        },
+        {
+            id: 'top-player',
+            name: 'Top player',
+            description: 'Reach the top spot.',
+            icon: '⭐',
+            points: 30,
+            rule: { type: 'rank', threshold: 1 },
+        },
+        {
+            id: 'staff-choice',
+            name: 'Staff choice',
+            description: 'Granted by staff.',
+            icon: '🎖️',
+            points: 5,
+            rule: null,
+        },
+    ],
+    awards: [
+        { player: 'ALICE', achievementId: 'top-player', granted: false },
+        { player: 'Alice', achievementId: 'staff-choice', granted: true },
+    ],
+};
+
+test('calculates automatic and manually overridden achievements without changing level points', () => {
+    const result = calculatePlayerAchievements(data, player, 1);
+
+    assert.deepEqual(result.achievements.map(({ id }) => id), ['completions', 'staff-choice']);
+    assert.equal(result.totalPoints, 20);
+    assert.equal(player.total, 250);
+});
+
+test('adds achievement points to ranking totals while using base ranks for automatic rules', () => {
+    const players = [
+        { ...player, user: 'Bob', total: 120, completed: [], verified: [] },
+        { ...player, user: 'Alice', total: 100 },
+    ];
+    const catalog = {
+        achievements: [
+            {
+                id: 'base-points',
+                name: 'Base points',
+                description: 'Reach 110 level points.',
+                icon: '💎',
+                points: 20,
+                rule: { type: 'points', threshold: 110 },
+            },
+            {
+                id: 'base-rank',
+                name: 'Base rank',
+                description: 'Reach first place before achievement points.',
+                icon: '⭐',
+                points: 40,
+                rule: { type: 'rank', threshold: 1 },
+            },
+            {
+                id: 'manual-award',
+                name: 'Manual award',
+                description: 'Granted by staff.',
+                icon: '🏅',
+                points: 100,
+                rule: null,
+            },
+        ],
+        awards: [{ player: 'Alice', achievementId: 'manual-award', granted: true }],
+    };
+
+    const ranked = applyAchievementPoints(players, catalog);
+
+    assert.deepEqual(ranked.map(({ user }) => user), ['Alice', 'Bob']);
+    assert.equal(ranked[0].levelPoints, 100);
+    assert.equal(ranked[0].achievementPoints, 100);
+    assert.equal(ranked[0].total, 200);
+    assert.equal(ranked[0].baseRank, 2);
+    assert.equal(ranked[1].achievementPoints, 60);
+    assert.equal(ranked[1].total, 180);
+});
+
+test('restoring an automatic achievement override resumes rule-based eligibility', () => {
+    const restored = {
+        ...data,
+        awards: data.awards.filter((award) => award.achievementId !== 'top-player'),
+    };
+
+    const result = calculatePlayerAchievements(restored, player, 1);
+    assert.deepEqual(result.achievements.map(({ id }) => id), [
+        'completions',
+        'top-player',
+        'staff-choice',
+    ]);
+    assert.equal(result.totalPoints, 50);
+});
+
+test('supports automatic rules for verified-level counts and leaderboard points', () => {
+    const result = calculatePlayerAchievements({
+        achievements: [
+            {
+                id: 'verified',
+                name: 'Verified',
+                description: 'Verify one level.',
+                icon: '✅',
+                points: 8,
+                rule: { type: 'verified', threshold: 1 },
+            },
+            {
+                id: 'points',
+                name: 'Points milestone',
+                description: 'Reach 250 leaderboard points.',
+                icon: '💎',
+                points: 12,
+                rule: { type: 'points', threshold: 250 },
+            },
+        ],
+        awards: [],
+    }, player, 20);
+
+    assert.deepEqual(result.achievements.map(({ id }) => id), ['verified', 'points']);
+    assert.equal(result.totalPoints, 20);
+});
+
+test('validates definitions and unique per-player overrides', () => {
+    assert.equal(validateAchievementData(data), true);
+    assert.equal(validateAchievementData({
+        ...data,
+        awards: [...data.awards, { player: 'alice', achievementId: 'staff-choice', granted: false }],
+    }), false);
+    assert.equal(validateAchievementData({
+        ...data,
+        achievements: data.achievements.map((achievement) =>
+            achievement.id === 'top-player'
+                ? { ...achievement, rule: { type: 'rank', threshold: 301 } }
+                : achievement,
+        ),
+    }), false);
+});

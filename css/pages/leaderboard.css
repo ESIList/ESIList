@@ -131,6 +131,11 @@
     text-align: end;
     font-variant-numeric: tabular-nums;
 }
+.player-total-card small {
+    color: var(--color-on-background);
+    font-size: 0.75rem;
+    opacity: 0.75;
+}
 .page-leaderboard .board .total p {
     color: var(--color-primary);
     font-weight: 700;
@@ -257,7 +262,7 @@
 }
 .player-stat-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
     gap: 0.65rem;
 }
 .player-stat-grid > div {
@@ -271,6 +276,58 @@
 .player-stat-grid strong {
     font-size: 1.25rem;
     font-variant-numeric: tabular-nums;
+}
+.player-achievements {
+    display: grid;
+    gap: 0.75rem;
+    padding: 1rem;
+    border: 1px solid var(--color-background-hover);
+    border-radius: 1rem;
+    background: var(--color-surface);
+}
+.player-achievements-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+.player-achievements-heading h2 {
+    font-size: 1.25rem;
+}
+.player-achievements-heading > strong {
+    color: var(--color-primary);
+    text-align: end;
+}
+.player-achievement-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 0.65rem;
+}
+.player-achievement-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.7rem;
+    padding: 0.75rem;
+    border: 1px solid var(--color-background-hover);
+    border-radius: 0.7rem;
+    background: var(--color-background);
+}
+.player-achievement-icon {
+    font-size: 1.6rem;
+    line-height: 1;
+}
+.player-achievement-card h3 {
+    font-size: 1rem;
+}
+.player-achievement-card p {
+    margin-block: 0.25rem;
+    color: var(--color-on-background);
+    font-size: 0.85rem;
+    opacity: 0.78;
+}
+.player-achievement-card strong {
+    color: var(--color-primary);
+    font-size: 0.8rem;
 }
 .page-leaderboard .player > h2 {
     padding-bottom: 0.35rem;

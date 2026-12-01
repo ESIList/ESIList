@@ -7,8 +7,17 @@ function getCurrentDate() {
 
 async function updatePlayerGraphs() {
     const { calculateLeaderboard } = await import('./js/scoring.mjs');
+    const {
+        applyAchievementPoints,
+        validateAchievementData,
+    } = await import('./js/achievements.mjs');
     const listPath = path.join(__dirname, 'data', '_list.json');
     const list = JSON.parse(fs.readFileSync(listPath, 'utf-8'));
+    const achievementsPath = path.join(__dirname, 'data', '_achievements.json');
+    const achievementData = JSON.parse(fs.readFileSync(achievementsPath, 'utf-8'));
+    if (!validateAchievementData(achievementData)) {
+        throw new Error('Achievement data is invalid.');
+    }
     const snapshotPath = path.join(__dirname, 'data', '_point_snapshots.json');
     const snapshots = fs.existsSync(snapshotPath)
         ? JSON.parse(fs.readFileSync(snapshotPath, 'utf-8'))
@@ -29,7 +38,10 @@ async function updatePlayerGraphs() {
         });
     }
 
-    const leaderboard = calculateLeaderboard(levels, list.length);
+    const leaderboard = applyAchievementPoints(
+        calculateLeaderboard(levels, list.length),
+        achievementData,
+    );
     const newSnapshot = {
         date: currentDate,
         players: {},
@@ -48,6 +60,8 @@ async function updatePlayerGraphs() {
 
         newSnapshot.players[player.user] = {
             total: player.total,
+            levelPoints: player.levelPoints,
+            achievementPoints: player.achievementPoints,
             levelCount: playerLevels.length,
             levels: levelData,
         };
