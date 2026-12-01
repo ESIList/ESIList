@@ -1,5 +1,10 @@
 [
     {
+        "date": "01-12-2026",
+        "message": "• Release of ESILIST v2.2.0.<br>• Added Achievements.<br>• Added Daily Challenge on the Roulette.<br>• Visual Revamp (again) of the Comparator.<br>• Admin Panel Changes.",
+        "featured": true
+    },
+    {
         "date": "29-11-2026",
         "message": "• Placed VERMILION at #49, above EVIL INSIDE and below EMPYREAN, with a list requirement of 60%. This pushes GALAXY GAS out of the top 50.",
         "featured": false
