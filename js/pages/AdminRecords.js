@@ -1,4 +1,5 @@
 import { recordsApiUrl } from '../admin/config.js';
+import filterRegistry, { normalizeFilterId } from '../components/List/Filters.js';
 import { fetchList, fetchRuns } from '../content.js';
 import { store } from '../main.js';
 
@@ -14,7 +15,6 @@ function emptyLevel(name = '') {
         aredl: '',
         verificationDate: '',
         tagsText: '',
-        filtersText: '',
         verification: '',
         percentToQualify: '100',
         positionHistory: [],
@@ -349,9 +349,21 @@ export default {
                                     {{ $t('Tags (one per line)') }}
                                     <textarea v-model="levelForm.tagsText" rows="3" :disabled="busy"></textarea>
                                 </label>
-                                <label>
-                                    {{ $t('Gameplay filters (one per line)') }}
-                                    <textarea v-model="levelForm.filtersText" rows="3" :disabled="busy"></textarea>
+                                <label class="admin-records-field-wide">
+                                    {{ $t('Search filters') }}
+                                    <input v-model.trim="filterSearch" type="search" :disabled="busy">
+                                </label>
+                                <div class="admin-records-field-wide admin-records-filter-options" role="group" :aria-label="$t('Gameplay filters')">
+                                    <p class="admin-records-filter-heading">{{ $t('Gameplay filters') }} ({{ selectedFilterIds.length }})</p>
+                                    <label v-for="filter in visibleFilterOptions" :key="filter.id" class="admin-records-filter-option">
+                                        <input v-model="selectedFilterIds" type="checkbox" :value="filter.id" :disabled="busy">
+                                        <span>{{ $t(filter.name) }}</span>
+                                    </label>
+                                    <p v-if="!visibleFilterOptions.length" class="admin-records-hint">{{ $t('No filters match this search.') }}</p>
+                                </div>
+                                <label class="admin-records-field-wide">
+                                    {{ $t('Other filters (one per line)') }}
+                                    <textarea v-model="customFiltersText" rows="2" :disabled="busy"></textarea>
                                 </label>
                             </div>
                         </section>
@@ -487,6 +499,10 @@ export default {
         selectedName: '',
         newLevelName: '',
         levelForm: emptyLevel(),
+        filterOptions: filterRegistry,
+        filterSearch: '',
+        selectedFilterIds: [],
+        customFiltersText: '',
         runForm: emptyRun(),
         isNewLevel: false,
         busy: false,
@@ -548,6 +564,12 @@ export default {
             const search = this.searchQuery.toLocaleLowerCase();
             return this.categoryItems.filter((item) =>
                 !search || `${item.name} ${item.path} ${item.rank}`.toLocaleLowerCase().includes(search),
+            );
+        },
+        visibleFilterOptions() {
+            const search = this.filterSearch.toLocaleLowerCase();
+            return this.filterOptions.filter((filter) =>
+                !search || `${filter.name} ${filter.id}`.toLocaleLowerCase().includes(search),
             );
         },
         currentRecords() {
@@ -758,6 +780,8 @@ export default {
                         records: Array.isArray(level.records) ? level.records.map((record) => ({ ...record })) : [],
                     };
                 } else {
+                    const filters = Array.isArray(level.filters) ? level.filters : [];
+                    const knownFilterIds = new Set(this.filterOptions.map(({ id }) => id));
                     this.levelForm = {
                         ...emptyLevel(level.name || this.selectedName),
                         id: level.id == null ? '' : String(level.id),
@@ -767,7 +791,6 @@ export default {
                         aredl: level.aredl || '',
                         verificationDate: level.verificationDate || '',
                         tagsText: Array.isArray(level.tags) ? level.tags.join('\n') : '',
-                        filtersText: Array.isArray(level.filters) ? level.filters.join('\n') : '',
                         verification: level.verification || '',
                         percentToQualify: String(level.percentToQualify ?? '100'),
                         positionHistory: Array.isArray(level.positionHistory)
@@ -780,12 +803,23 @@ export default {
                             : [],
                         records: Array.isArray(level.records) ? level.records.map((record) => ({ ...record })) : [],
                     };
+                    this.selectedFilterIds = filters
+                        .map(normalizeFilterId)
+                        .filter((filter) => knownFilterIds.has(filter));
+                    this.customFiltersText = filters
+                        .filter((filter) => !knownFilterIds.has(normalizeFilterId(filter)))
+                        .map(String)
+                        .join('\n');
+                    this.filterSearch = '';
                 }
             } catch {
                 this.error = this.$t('Error: {message}', { message: this.selectedName });
                 this.selectedName = '';
                 this.levelForm = emptyLevel();
                 this.runForm = emptyRun();
+                this.selectedFilterIds = [];
+                this.customFiltersText = '';
+                this.filterSearch = '';
             } finally {
                 this.busy = false;
             }
@@ -826,6 +860,9 @@ export default {
             this.selectedName = name;
             this.selectedLevelPosition = this.newLevelRank;
             this.levelForm = emptyLevel(name);
+            this.selectedFilterIds = [];
+            this.customFiltersText = '';
+            this.filterSearch = '';
             this.runForm = emptyRun();
         },
         createRun() {
@@ -855,6 +892,9 @@ export default {
             this.selectedRunPosition = this.runEntries.length + 1;
             this.runForm = emptyRun(name);
             this.levelForm = emptyLevel();
+            this.selectedFilterIds = [];
+            this.customFiltersText = '';
+            this.filterSearch = '';
         },
         addRecord() {
             try {
@@ -1042,7 +1082,21 @@ export default {
                     aredl: this.levelForm.aredl.trim(),
                     verificationDate: this.levelForm.verificationDate,
                     tags: this.levelForm.tagsText.split(/\r?\n/).map((tag) => tag.trim()).filter(Boolean),
-                    filters: this.levelForm.filtersText.split(/\r?\n/).map((filter) => filter.trim()).filter(Boolean),
+                    filters: [
+                        ...this.filterOptions
+                            .filter(({ id }) => this.selectedFilterIds.includes(id))
+                            .map(({ id }) => id),
+                        ...this.customFiltersText
+                            .split(/\r?\n/)
+                            .map((filter) => filter.trim())
+                            .filter(Boolean)
+                            .filter((filter, index, customFilters) =>
+                                !this.filterOptions.some(({ id }) => id === normalizeFilterId(filter)) &&
+                                customFilters.findIndex((candidate) =>
+                                    normalizeFilterId(candidate) === normalizeFilterId(filter),
+                                ) === index,
+                            ),
+                    ],
                     verification: this.levelForm.verification.trim(),
                     percentToQualify: String(percentToQualify),
                     positionHistory,
