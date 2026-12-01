@@ -2,7 +2,6 @@ import { score } from "../score.js";
 import { fetchLeaderboard, fetchList } from "../content.js";
 import { resolveFilter } from "../components/List/Filters.js";
 import Spinner from "../components/Spinner.js";
-import { localize } from "../util.js";
 
 export default {
     components: { Spinner },
@@ -22,10 +21,10 @@ export default {
                 </p>
                 <template v-else>
                     <div class="compare-mode" role="group" :aria-label="$t('Comparison type')">
-                        <button type="button" :class="{ active: comparisonMode === 'levels' }" :aria-pressed="comparisonMode === 'levels'" @click="comparisonMode = 'levels'">
+                        <button type="button" :class="{ active: comparisonMode === 'levels' }" :aria-pressed="comparisonMode === 'levels'" @click="setComparisonMode('levels')">
                             {{ $t('Levels') }}
                         </button>
-                        <button type="button" :class="{ active: comparisonMode === 'profiles' }" :aria-pressed="comparisonMode === 'profiles'" @click="comparisonMode = 'profiles'">
+                        <button type="button" :class="{ active: comparisonMode === 'profiles' }" :aria-pressed="comparisonMode === 'profiles'" @click="setComparisonMode('profiles')">
                             {{ $t('Profiles') }}
                         </button>
                     </div>
@@ -34,9 +33,15 @@ export default {
                     <div class="compare-selectors">
                         <label>
                             {{ $t('First level') }}
-                            <select v-model.number="compareLeftIndex">
+                            <input
+                                v-model="compareLeftSearch"
+                                type="search"
+                                :aria-label="$t('Search first level')"
+                                :placeholder="$t('Search by name or rank')"
+                            />
+                            <select v-model.number="compareLeftIndex" :aria-label="$t('Select first level')">
                                 <option
-                                    v-for="option in comparisonOptions"
+                                    v-for="option in filteredLevelOptions('left')"
                                     :key="option.index"
                                     :value="option.index"
                                     :disabled="option.index === compareRightIndex"
@@ -47,9 +52,15 @@ export default {
                         </label>
                         <label>
                             {{ $t('Second level') }}
-                            <select v-model.number="compareRightIndex">
+                            <input
+                                v-model="compareRightSearch"
+                                type="search"
+                                :aria-label="$t('Search second level')"
+                                :placeholder="$t('Search by name or rank')"
+                            />
+                            <select v-model.number="compareRightIndex" :aria-label="$t('Select second level')">
                                 <option
-                                    v-for="option in comparisonOptions"
+                                    v-for="option in filteredLevelOptions('right')"
                                     :key="option.index"
                                     :value="option.index"
                                     :disabled="option.index === compareLeftIndex"
@@ -58,6 +69,9 @@ export default {
                                 </option>
                             </select>
                         </label>
+                        <button class="compare-swap" type="button" @click="swapComparison">
+                            {{ $t('Swap sides') }}
+                        </button>
                     </div>
 
                     <div v-if="comparisonLevels.length === 2" class="compare-table-wrapper">
@@ -105,9 +119,15 @@ export default {
                         <div class="compare-selectors">
                             <label>
                                 {{ $t('First profile') }}
-                                <select v-model.number="compareLeftProfileIndex">
+                                <input
+                                    v-model="compareLeftSearch"
+                                    type="search"
+                                    :aria-label="$t('Search first profile')"
+                                    :placeholder="$t('Search by name or rank')"
+                                />
+                                <select v-model.number="compareLeftProfileIndex" :aria-label="$t('Select first profile')">
                                     <option
-                                        v-for="option in profileOptions"
+                                        v-for="option in filteredProfileOptions('left')"
                                         :key="option.index"
                                         :value="option.index"
                                         :disabled="option.index === compareRightProfileIndex"
@@ -118,9 +138,15 @@ export default {
                             </label>
                             <label>
                                 {{ $t('Second profile') }}
-                                <select v-model.number="compareRightProfileIndex">
+                                <input
+                                    v-model="compareRightSearch"
+                                    type="search"
+                                    :aria-label="$t('Search second profile')"
+                                    :placeholder="$t('Search by name or rank')"
+                                />
+                                <select v-model.number="compareRightProfileIndex" :aria-label="$t('Select second profile')">
                                     <option
-                                        v-for="option in profileOptions"
+                                        v-for="option in filteredProfileOptions('right')"
                                         :key="option.index"
                                         :value="option.index"
                                         :disabled="option.index === compareLeftProfileIndex"
@@ -129,6 +155,9 @@ export default {
                                     </option>
                                 </select>
                             </label>
+                            <button class="compare-swap" type="button" @click="swapComparison">
+                                {{ $t('Swap sides') }}
+                            </button>
                         </div>
 
                         <div v-if="comparisonProfiles.length === 2" class="compare-table-wrapper">
@@ -165,6 +194,36 @@ export default {
                                 </tbody>
                             </table>
                         </div>
+                        <section
+                            v-if="comparisonProfiles.length === 2"
+                            class="compare-achievements"
+                            aria-labelledby="compare-achievements-heading"
+                        >
+                            <h2 id="compare-achievements-heading">{{ $t('Earned achievements') }}</h2>
+                            <div class="compare-achievement-columns">
+                                <div
+                                    v-for="item in comparisonProfiles"
+                                    :key="item.index"
+                                    class="compare-achievement-profile"
+                                >
+                                    <h3>#{{ item.rank }} {{ item.profile.user }}</h3>
+                                    <div v-if="item.achievements.length" class="compare-achievement-list">
+                                        <article
+                                            v-for="achievement in item.achievements"
+                                            :key="achievement.id"
+                                            class="compare-achievement-card"
+                                        >
+                                            <span aria-hidden="true">{{ achievement.icon }}</span>
+                                            <div>
+                                                <strong>{{ achievement.name }}</strong>
+                                                <small>+{{ achievement.points }} {{ $t('Achievement points') }}</small>
+                                            </div>
+                                        </article>
+                                    </div>
+                                    <p v-else class="compare-achievement-empty">{{ $t('No achievements earned yet.') }}</p>
+                                </div>
+                            </div>
+                        </section>
                         <p v-else class="comparator-message">{{ $t('At least two profiles are needed for comparison.') }}</p>
                     </template>
                 </template>
@@ -177,6 +236,8 @@ export default {
         loadError: false,
         compareLeftIndex: 0,
         compareRightIndex: 1,
+        compareLeftSearch: '',
+        compareRightSearch: '',
         comparisonMode: 'levels',
         profiles: [],
         allLevels: [],
@@ -204,6 +265,7 @@ export default {
                 { label: 'Total points', key: 'totalPoints', compareKey: 'totalPoints', direction: 'higher' },
                 { label: 'Level points', key: 'levelPoints', compareKey: 'levelPoints', direction: 'higher' },
                 { label: 'Achievement points', key: 'achievementPoints', compareKey: 'achievementPoints', direction: 'higher' },
+                { label: 'Achievements earned', key: 'achievementCount', compareKey: 'achievementCount', direction: 'higher' },
                 { label: 'Verified levels', key: 'verifiedCount', compareKey: 'verifiedCount', direction: 'higher' },
                 { label: 'Completed levels', key: 'completedCount', compareKey: 'completedCount', direction: 'higher' },
                 { label: 'Progress entries', key: 'progressCount', compareKey: 'progressCount', direction: 'higher' },
@@ -216,6 +278,7 @@ export default {
                 index,
                 rank: index + 1,
                 user: profile.user,
+                searchText: `#${index + 1} ${profile.user}`.toLocaleLowerCase(),
             }));
         },
         comparisonProfiles() {
@@ -259,6 +322,7 @@ export default {
                     const masteredSkills = [...filterProgress.values()]
                         .filter((filter) => filter.completed > filter.total / 2)
                         .map((filter) => `${this.$t(filter.name)} (${filter.completed}/${filter.total})`);
+                    const achievements = Array.isArray(profile.achievements) ? profile.achievements : [];
 
                     return {
                         index,
@@ -267,6 +331,8 @@ export default {
                         totalPoints: profile.total,
                         levelPoints: profile.levelPoints,
                         achievementPoints: profile.achievementPoints,
+                        achievements,
+                        achievementCount: achievements.length,
                         verifiedCount: profile.verified.length,
                         completedCount: profile.completed.length,
                         progressCount: profile.progressed.length,
@@ -289,6 +355,7 @@ export default {
                     index,
                     rank: index + 1,
                     name: level.name,
+                    searchText: `#${index + 1} ${level.name}`.toLocaleLowerCase(),
                 } : null)
                 .filter(Boolean);
         },
@@ -333,7 +400,6 @@ export default {
         },
     },
     methods: {
-        localize,
         comparisonStatus(items, side, key, direction) {
             if (items.length !== 2) return '';
 
@@ -363,6 +429,47 @@ export default {
                 : status === 'Loses'
                     ? 'compare-outcome-loser'
                     : status === 'Tie' ? 'compare-outcome-tie' : '';
+        },
+        filteredOptions(options, selectedIndex, query) {
+            const normalizedQuery = query.trim().toLocaleLowerCase();
+            if (!normalizedQuery) return options;
+            return options.filter((option) =>
+                option.index === selectedIndex || option.searchText.includes(normalizedQuery),
+            );
+        },
+        filteredLevelOptions(side) {
+            return this.filteredOptions(
+                this.comparisonOptions,
+                side === 'left' ? this.compareLeftIndex : this.compareRightIndex,
+                side === 'left' ? this.compareLeftSearch : this.compareRightSearch,
+            );
+        },
+        filteredProfileOptions(side) {
+            return this.filteredOptions(
+                this.profileOptions,
+                side === 'left' ? this.compareLeftProfileIndex : this.compareRightProfileIndex,
+                side === 'left' ? this.compareLeftSearch : this.compareRightSearch,
+            );
+        },
+        setComparisonMode(mode) {
+            this.comparisonMode = mode;
+            this.compareLeftSearch = '';
+            this.compareRightSearch = '';
+        },
+        swapComparison() {
+            if (this.comparisonMode === 'levels') {
+                [this.compareLeftIndex, this.compareRightIndex] = [
+                    this.compareRightIndex,
+                    this.compareLeftIndex,
+                ];
+            } else {
+                [this.compareLeftProfileIndex, this.compareRightProfileIndex] = [
+                    this.compareRightProfileIndex,
+                    this.compareLeftProfileIndex,
+                ];
+            }
+            this.compareLeftSearch = '';
+            this.compareRightSearch = '';
         },
     },
     async mounted() {

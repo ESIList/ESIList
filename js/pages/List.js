@@ -7,6 +7,7 @@ import Spinner from "../components/Spinner.js";
 import LevelAuthors from "../components/List/LevelAuthors.js";
 import tags from "../components/List/Tags.js";
 import filterRegistry, { normalizeFilterId, resolveFilter } from "../components/List/Filters.js";
+import { findLevelIndexBySlug, getLevelRoute, getPlayerRoute } from "../route-paths.mjs";
 
 const roleIconMap = {
     owner: "crown",
@@ -177,7 +178,7 @@ export default {
                                     <p>{{ record.percent }}%</p>
 
                                     <router-link
-                                        :to="{ path: '/leaderboard', query: { player: record.user } }"
+                                        :to="getPlayerRoute(record.user)"
                                         class="profile-link"
                                     >
                                         <img
@@ -396,7 +397,7 @@ export default {
             });
         },
         level() {
-            return this.list[this.selected][0];
+            return this.list[this.selected]?.[0] ?? null;
         },
         qualificationPercent() {
             const rank = this.selected + 1;
@@ -417,6 +418,7 @@ export default {
             );
         },
         video() {
+            if (!this.level) return "";
             if (!this.level.showcase) return embed(this.level.verification);
             return embed(this.toggledShowcase ? this.level.showcase : this.level.verification);
         },
@@ -424,41 +426,34 @@ export default {
     async mounted() {
         document.addEventListener("click", this.closeFilters);
 
-        const tagId = this.$route.params.tagId;
-        this.list = await fetchList();
+        this.list = await fetchList() || [];
         this.editors = await fetchEditors();
 
-        // Find tag
-        this.tag = tags.find(t =>
-            t.id.toLowerCase() === String(tagId).toLowerCase() ||
-            t.name.toLowerCase() === String(tagId).toLowerCase()
-        );
-
-        if (this.tag && this.list) {
-            // Map all levels that include this tag + attach rank
-            this.levelsWithTag = this.list
-                .map(([level], index) => ({ ...level, rank: index + 1 }))
-                .filter(level =>
-                    Array.isArray(level.tags) &&
-                    level.tags.some(t =>
-                        String(t).toLowerCase() === this.tag.id.toLowerCase() ||
-                        String(t).toLowerCase() === this.tag.name.toLowerCase()
-                    )
-                );
-        } else {
-            this.levelsWithTag = [];
-        }
-
         this.loading = false;
-        
-        if (store.selectedLevelId) {
-            const index = this.list.findIndex(([level]) => level.id === store.selectedLevelId);
+
+        const levelSlug = this.$route.params.levelSlug;
+        if (levelSlug) {
+            this.syncLevelFromRoute(levelSlug);
+        } else if (store.selectedLevelId) {
+            const index = this.list.findIndex(([level]) => level?.id === store.selectedLevelId);
             if (index !== -1) {
                 this.selected = index;
                 this.mobileDetailsOpen = true;
+                this.$router.replace(getLevelRoute(this.list[index][0], this.list));
             }
-            store.selectedLevelId = null; // reset after use
+            store.selectedLevelId = null;
         }
+    },
+    watch: {
+        '$route.path'() {
+            const slug = this.$route.params.levelSlug;
+            if (slug) {
+                this.syncLevelFromRoute(slug);
+            } else {
+                this.selected = 0;
+                this.mobileDetailsOpen = false;
+            }
+        },
     },
     beforeUnmount() {
         document.removeEventListener("click", this.closeFilters);
@@ -466,8 +461,24 @@ export default {
     methods: {
         embed,
         score,
-        selectLevel(index) {
+        getPlayerRoute,
+        syncLevelFromRoute(slug) {
+            const index = findLevelIndexBySlug(this.list, slug);
+            if (index < 0) {
+                this.$router.replace('/');
+                return;
+            }
             this.selected = index;
+            this.mobileDetailsOpen = true;
+            const canonicalPath = getLevelRoute(this.list[index][0], this.list);
+            if (this.$route.path !== canonicalPath) this.$router.replace(canonicalPath);
+        },
+        selectLevel(index) {
+            const level = this.list[index]?.[0];
+            if (!level) return;
+            this.selected = index;
+            const path = getLevelRoute(level, this.list);
+            if (this.$route.path !== path) this.$router.push(path);
             if (window.matchMedia("(max-width: 900px), (pointer: coarse)").matches) {
                 this.mobileDetailsOpen = true;
                 window.scrollTo({ top: 0, behavior: "smooth" });
@@ -475,6 +486,7 @@ export default {
         },
         backToList() {
             this.mobileDetailsOpen = false;
+            if (this.$route.name === 'level') this.$router.push('/');
             window.scrollTo({ top: 0, behavior: "smooth" });
         },
         // filter system methods

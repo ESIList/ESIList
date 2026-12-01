@@ -1,0 +1,140 @@
+.page-achievements {
+    display: block;
+    grid-column: 1 / -1;
+    overflow-y: auto;
+    padding: 1rem clamp(1rem, 4vw, 3rem) 3rem;
+    background: var(--color-background);
+    color: var(--color-on-background);
+}
+
+.achievements-container {
+    width: min(100%, 72rem);
+    margin: 0 auto;
+}
+
+.achievements-heading {
+    margin-bottom: 1.5rem;
+}
+
+.achievements-eyebrow {
+    margin-bottom: 0.4rem;
+    color: var(--color-primary);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.achievements-heading h1 {
+    margin-bottom: 0.5rem;
+}
+
+.achievements-heading > p:last-child {
+    max-width: 44rem;
+    margin: 0;
+    line-height: 1.6;
+    opacity: 0.78;
+}
+
+.achievements-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem 1rem;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.achievements-toolbar label {
+    grid-column: 1 / -1;
+    font-weight: 700;
+}
+
+.achievements-toolbar input {
+    width: 100%;
+    min-width: 0;
+    padding: 0.75rem;
+    border: 1px solid var(--color-background-hover);
+    border-radius: 0.6rem;
+    background: var(--color-surface);
+    color: var(--color-on-surface);
+    font: inherit;
+}
+
+.achievements-toolbar > p {
+    margin: 0;
+    color: var(--color-on-background);
+    font-size: 0.85rem;
+    opacity: 0.75;
+    white-space: nowrap;
+}
+
+.achievement-catalog {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+    gap: 0.8rem;
+}
+
+.achievement-catalog-card {
+    display: flex;
+    gap: 0.9rem;
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid var(--color-background-hover);
+    border-radius: 0.9rem;
+    background: var(--color-surface);
+    color: var(--color-on-surface);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.09);
+}
+
+.achievement-catalog-icon {
+    flex: 0 0 auto;
+    font-size: 2rem;
+    line-height: 1.1;
+}
+
+.achievement-catalog-details {
+    min-width: 0;
+}
+
+.achievement-catalog-details h2 {
+    margin-bottom: 0.3rem;
+    font-size: 1.05rem;
+}
+
+.achievement-catalog-details > p {
+    margin: 0 0 0.75rem;
+    line-height: 1.5;
+    opacity: 0.78;
+}
+
+.achievement-catalog-meta {
+    display: grid;
+    gap: 0.25rem;
+    font-size: 0.82rem;
+}
+
+.achievement-catalog-meta strong {
+    color: var(--color-primary);
+}
+
+.achievement-catalog-meta span {
+    opacity: 0.78;
+}
+
+.achievements-message {
+    padding: 1rem;
+    border: 1px solid var(--color-background-hover);
+    border-radius: 0.75rem;
+    background: var(--color-surface);
+    color: var(--color-on-surface);
+}
+
+@media screen and (max-width: 600px) {
+    .achievements-toolbar {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .achievements-toolbar label {
+        grid-column: auto;
+    }
+}

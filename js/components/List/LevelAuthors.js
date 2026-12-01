@@ -1,3 +1,5 @@
+import { getPlayerRoute } from '../../route-paths.mjs';
+
 export default {
     props: {
         author: {
@@ -15,7 +17,7 @@ export default {
                 <div class="type-title-sm">{{ $t('Creator & Verifier') }}</div>
                 <p class="type-body">
                     <router-link
-                        :to="{ path: '/leaderboard', query: { player: verifier } }"
+                        :to="getPlayerRoute(verifier)"
                         class="verifier-link"
                     >
                         {{ author }}
@@ -32,7 +34,7 @@ export default {
                 <div class="type-title-sm">{{ $t('Verifier') }}</div>
                 <p class="type-body">
                     <router-link
-                        :to="{ path: '/leaderboard', query: { player: verifier } }"
+                        :to="getPlayerRoute(verifier)"
                         class="verifier-link"
                     >
                         {{ verifier }}
@@ -41,4 +43,7 @@ export default {
             </template>
         </div>
     `,
+    methods: {
+        getPlayerRoute,
+    },
 };

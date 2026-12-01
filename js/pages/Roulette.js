@@ -1,9 +1,47 @@
 import { fetchList } from '../content.js';
-import { getThumbnailFromId, getYoutubeIdFromUrl, shuffle } from '../util.js';
+import { getThumbnailFromId, getYoutubeIdFromUrl } from '../util.js';
+import {
+    createRouletteShareValue,
+    drawRouletteLevels,
+    drawRouletteTargets,
+    normalizeRouletteSession,
+    parseRouletteShareValue,
+    recordRouletteAbandonment,
+    updateRouletteStats,
+} from '../roulette-state.mjs';
 
 import Spinner from '../components/Spinner.js';
 import Btn from '../components/Btn.js';
 import filterRegistry, { normalizeFilterId } from '../components/List/Filters.js';
+
+const STATS_STORAGE_KEY = 'roulette-stats';
+
+function emptyStats() {
+    return {
+        sessionsStarted: 0,
+        levelsAttempted: 0,
+        levelsCompleted: 0,
+        bestPercentage: 0,
+        currentStreak: 0,
+        bestStreak: 0,
+    };
+}
+
+function normalizeStats(value) {
+    const empty = emptyStats();
+    if (!value || typeof value !== 'object') return null;
+    for (const key of Object.keys(empty)) {
+        if (!Number.isSafeInteger(value[key]) || value[key] < 0) return null;
+    }
+    if (
+        value.bestPercentage > 100 ||
+        value.levelsCompleted > value.levelsAttempted ||
+        value.currentStreak > value.levelsCompleted ||
+        value.bestStreak > value.levelsCompleted ||
+        value.currentStreak > value.bestStreak
+    ) return null;
+    return Object.fromEntries(Object.keys(empty).map((key) => [key, value[key]]));
+}
 
 export default {
     components: { Spinner, Btn },
@@ -17,6 +55,18 @@ export default {
                     {{ $t('Shameless copy of the Extreme Demon Roulette by') }} <a href="https://matcool.github.io/extreme-demon-roulette/" target="_blank">matcool</a>.
                 </p>
                 <form class="options">
+                    <div class="roulette-filters">
+                        <label for="roulette-mode">{{ $t('Roulette mode') }}</label>
+                        <select id="roulette-mode" v-model="mode" :disabled="isActive">
+                            <option v-if="mode === 'practice'" value="practice" disabled>{{ $t('Saved practice session') }}</option>
+                            <option value="single">{{ $t('Single draw') }}</option>
+                            <option value="daily">{{ $t('Daily challenge') }}</option>
+                        </select>
+                        <p class="type-label-md">{{ modeDescription }}</p>
+                        <p v-if="mode === 'daily'" class="type-label-md">
+                            {{ $t('Daily challenge date (UTC): {date}', { date: dailyDate }) }}
+                        </p>
+                    </div>
                     <div class="check">
                         <input type="checkbox" id="main" value="Main List" v-model="useMainList" :disabled="customRange" @change="updateRankRange">
                         <label for="main">{{ $t('Main List') }}</label>
@@ -60,7 +110,6 @@ export default {
                             >
                         </div>
                         <p class="type-label-md" v-if="customRange">{{ $t('Custom uses this range instead of Main/Extended.') }}</p>
-                        <p class="type-label-md">{{ $t('The roulette draws up to 100 matching levels.') }}</p>
                     </div>
                     <Btn @click.native.prevent="onStart">{{ levels.length === 0 ? $t('Start') : $t('Restart')}}</Btn>
                 </form>
@@ -71,21 +120,39 @@ export default {
                     <p>{{ $t('Manual Load/Save') }}</p>
                     <div class="btns">
                         <Btn @click.native.prevent="onImport">{{ $t('Import') }}</Btn>
-                        <Btn :disabled="!isActive" @click.native.prevent="onExport">{{ $t('Export') }}</Btn>
+                        <Btn :disabled="levels.length === 0" @click.native.prevent="onExport">{{ $t('Export') }}</Btn>
                     </div>
                 </form>
             </div>
             <section class="levels-container">
                 <div class="levels">
+                    <section class="roulette-stats" aria-labelledby="roulette-stats-title">
+                        <div class="roulette-stats-heading">
+                            <h2 id="roulette-stats-title">{{ $t('Roulette statistics') }}</h2>
+                            <div class="roulette-stats-actions">
+                                <Btn v-if="levels.length > 0 && mode === 'single'" @click.native.prevent="onShare">{{ $t('Copy share link') }}</Btn>
+                                <Btn @click.native.prevent="clearStats">{{ $t('Reset statistics') }}</Btn>
+                            </div>
+                        </div>
+                        <dl>
+                            <div><dt>{{ $t('Sessions started') }}</dt><dd>{{ stats.sessionsStarted }}</dd></div>
+                            <div><dt>{{ $t('Levels attempted') }}</dt><dd>{{ stats.levelsAttempted }}</dd></div>
+                            <div><dt>{{ $t('Levels completed at 100%') }}</dt><dd>{{ stats.levelsCompleted }}</dd></div>
+                            <div><dt>{{ $t('Best percentage') }}</dt><dd>{{ stats.bestPercentage }}%</dd></div>
+                            <div><dt>{{ $t('Current perfect streak') }}</dt><dd>{{ stats.currentStreak }}</dd></div>
+                            <div><dt>{{ $t('Best perfect streak') }}</dt><dd>{{ stats.bestStreak }}</dd></div>
+                        </dl>
+                    </section>
                     <template v-if="levels.length > 0">
                         <!-- Completed Levels -->
-                        <div class="level" v-for="(level, i) in levels.slice(0, progression.length)">
+                        <div class="level" v-for="(level, i) in levels.slice(0, progression.length)" :key="level.id">
                             <a :href="level.video" class="video">
                                 <img :src="getThumbnailFromId(getYoutubeIdFromUrl(level.video))" alt="">
                             </a>
                             <div class="meta">
                                 <p>#{{ level.rank }}</p>
                                 <h2>{{ level.name }}</h2>
+                                <p v-if="mode === 'daily'">{{ $t('Target: {percent}%', { percent: targets[i] }) }}</p>
                                 <p style="color: #00b54b; font-weight: 700">{{ progression[i] }}%</p>
                             </div>
                         </div>
@@ -98,9 +165,10 @@ export default {
                                 <p>#{{ currentLevel.rank }}</p>
                                 <h2>{{ currentLevel.name }}</h2>
                                 <p>{{ currentLevel.id }}</p>
+                                <p v-if="mode === 'daily'">{{ $t('Target: {percent}%', { percent: currentTarget }) }}</p>
                             </div>
                             <form class="actions" v-if="!givenUp">
-                                <input type="number" v-model="percentage" :placeholder="placeholder" :min="currentPercentage + 1" max=100>
+                                <input type="number" v-model="percentage" :placeholder="placeholder" :min="minimumPercentage" max=100>
                                 <Btn @click.native.prevent="onDone">{{ $t('Done') }}</Btn>
                                 <Btn @click.native.prevent="onGiveUp" style="background-color: #e91e63;">{{ $t('Give Up') }}</Btn>
                             </form>
@@ -109,12 +177,12 @@ export default {
                         <div v-if="givenUp || hasCompleted" class="results">
                             <h1>{{ $t('Results') }}</h1>
                             <p>{{ $t('Number of levels: {count}', { count: progression.length }) }}</p>
-                            <p>{{ $t('Highest percent: {percent}%', { percent: currentPercentage }) }}</p>
-                            <Btn v-if="currentPercentage < 99 && !hasCompleted" @click.native.prevent="showRemaining = true">{{ $t('Show remaining levels') }}</Btn>
+                            <p>{{ $t('Highest percent: {percent}%', { percent: highestPercentage }) }}</p>
+                            <Btn v-if="mode === 'practice' && currentPercentage < 99 && !hasCompleted" @click.native.prevent="showRemainingLevels">{{ $t('Show remaining levels') }}</Btn>
                         </div>
                         <!-- Remaining Levels -->
-                        <template v-if="givenUp && showRemaining">
-                            <div class="level" v-for="(level, i) in levels.slice(progression.length + 1, levels.length - currentPercentage + progression.length)">
+                        <template v-if="mode === 'practice' && givenUp && showRemaining">
+                            <div class="level" v-for="(level, i) in levels.slice(progression.length + 1, levels.length - currentPercentage + progression.length)" :key="level.id">
                                 <a :href="level.video" target="_blank" class="video">
                                     <img :src="getThumbnailFromId(getYoutubeIdFromUrl(level.video))" alt="">
                                 </a>
@@ -141,6 +209,8 @@ export default {
         loading: false,
         levels: [],
         progression: [], // list of percentages completed
+        targets: [],
+        mode: 'daily',
         percentage: undefined,
         givenUp: false,
         showRemaining: false,
@@ -150,11 +220,12 @@ export default {
         selectedFilter: '',
         minRank: 1,
         maxRank: 150,
+        stats: emptyStats(),
         filterOptions: filterRegistry,
         toasts: [],
         fileInput: undefined,
     }),
-    mounted() {
+    async mounted() {
         // Create File Input
         this.fileInput = document.createElement('input');
         this.fileInput.type = 'file';
@@ -162,39 +233,59 @@ export default {
         this.fileInput.accept = '.json';
         this.fileInput.addEventListener('change', this.onImportUpload);
 
-        // Load progress from local storage
-        const roulette = JSON.parse(localStorage.getItem('roulette'));
-
-        if (!roulette) {
-            return;
-        }
-
-        this.levels = roulette.levels;
-        this.progression = roulette.progression;
-        if (roulette.settings) {
-            this.useMainList = roulette.settings.useMainList ?? this.useMainList;
-            this.useExtendedList = roulette.settings.useExtendedList ?? this.useExtendedList;
-            this.customRange = roulette.settings.customRange ?? this.customRange;
-            this.selectedFilter = roulette.settings.selectedFilter ?? this.selectedFilter;
-            this.minRank = roulette.settings.minRank ?? this.minRank;
-            this.maxRank = roulette.settings.maxRank ?? this.maxRank;
+        const sharedRoulette = this.$route.query.roulette;
+        this.restoreStats();
+        if (sharedRoulette !== undefined) {
+            this.loading = true;
+            if (typeof sharedRoulette === 'string') {
+                await this.restoreSharedRoulette(sharedRoulette);
+            } else {
+                this.showToast(this.$t('Invalid roulette share link.'));
+            }
+            this.loading = false;
+        } else {
+            this.restoreSavedRoulette();
         }
     },
+    beforeUnmount() {
+        this.fileInput?.removeEventListener('change', this.onImportUpload);
+    },
     computed: {
+        modeDescription() {
+            const descriptions = {
+                practice: 'This saved practice session can be finished, but new practice runs are disabled.',
+                single: 'Single draw picks one random matching level.',
+                daily: 'Daily challenge draws up to five random levels and a random 1–100% target for each, shared for the UTC day when filters and rank range match.',
+            };
+            return this.$t(descriptions[this.mode]);
+        },
+        dailyDate() {
+            return new Date().toISOString().slice(0, 10);
+        },
         currentLevel() {
             return this.levels[this.progression.length];
         },
         currentPercentage() {
             return this.progression[this.progression.length - 1] || 0;
         },
+        currentTarget() {
+            return this.targets[this.progression.length] || 1;
+        },
+        minimumPercentage() {
+            if (this.mode === 'practice') return this.currentPercentage + 1;
+            if (this.mode === 'daily') return this.currentTarget;
+            return 1;
+        },
+        highestPercentage() {
+            return this.progression.length ? Math.max(...this.progression) : 0;
+        },
         placeholder() {
-            return this.$t('At least {percent}%', { percent: this.currentPercentage + 1 });
+            return this.$t('At least {percent}%', { percent: this.minimumPercentage });
         },
         hasCompleted() {
-            return (
-                this.progression[this.progression.length - 1] >= 100 ||
-                this.progression.length === this.levels.length
-            );
+            if (this.levels.length === 0) return false;
+            if (this.progression.length === this.levels.length) return true;
+            return this.mode === 'practice' && this.currentPercentage >= 100;
         },
         isActive() {
             return (
@@ -208,9 +299,106 @@ export default {
         },
     },
     methods: {
-        shuffle,
         getThumbnailFromId,
         getYoutubeIdFromUrl,
+        restoreStats() {
+            try {
+                const savedStats = localStorage.getItem(STATS_STORAGE_KEY);
+                if (!savedStats) return;
+                const parsed = normalizeStats(JSON.parse(savedStats));
+                if (!parsed) throw new Error('Stored roulette statistics are invalid.');
+                this.stats = parsed;
+            } catch (error) {
+                console.error('Failed to restore roulette statistics.', error);
+                this.showToast(this.$t('Saved roulette statistics could not be loaded.'));
+            }
+        },
+        restoreSavedRoulette() {
+            try {
+                const savedRoulette = localStorage.getItem('roulette');
+                if (!savedRoulette) return;
+                const session = normalizeRouletteSession(JSON.parse(savedRoulette));
+                if (!session) throw new Error('Stored roulette session is invalid.');
+                this.applySession(session);
+            } catch (error) {
+                console.error('Failed to restore saved roulette.', error);
+                this.showToast(this.$t('Saved roulette could not be loaded.'));
+            }
+        },
+        applySettings(settings) {
+            this.useMainList = settings.useMainList;
+            this.useExtendedList = settings.useExtendedList;
+            this.customRange = settings.customRange;
+            this.selectedFilter = settings.selectedFilter;
+            this.minRank = settings.minRank;
+            this.maxRank = settings.maxRank;
+        },
+        applySession(session) {
+            this.levels = session.levels;
+            this.progression = session.progression;
+            this.targets = session.targets;
+            this.mode = session.mode;
+            this.applySettings(session.settings);
+            this.givenUp = session.givenUp;
+            this.showRemaining = session.showRemaining;
+            this.percentage = undefined;
+        },
+        async restoreSharedRoulette(value) {
+            const shared = parseRouletteShareValue(value);
+            if (!shared) {
+                this.showToast(this.$t('Invalid roulette share link.'));
+                return;
+            }
+
+            try {
+                const fullList = await fetchList();
+                if (!fullList) throw new Error('The level list could not be loaded.');
+                const levelsById = new Map(
+                    fullList
+                        .filter(([level]) => level)
+                        .map(([level], index) => [
+                            String(level.id),
+                            {
+                                id: String(level.id),
+                                rank: index + 1,
+                                name: level.name,
+                                video: level.verification || '',
+                            },
+                        ]),
+                );
+                const levels = shared.ids.map((id) => levelsById.get(id));
+                if (levels.some((level) => !level)) {
+                    this.showToast(this.$t('Some levels in this shared roulette are no longer available.'));
+                    return;
+                }
+
+                const session = normalizeRouletteSession({
+                    mode: shared.mode,
+                    settings: shared.settings,
+                    levels,
+                    progression: shared.progression,
+                    targets: shared.targets,
+                    givenUp: shared.givenUp,
+                    showRemaining: shared.showRemaining,
+                });
+                if (!session) throw new Error('Shared roulette data is invalid.');
+                this.applySession(session);
+                this.save();
+            } catch (error) {
+                console.error('Failed to load shared roulette.', error);
+                this.showToast(this.$t('Shared roulette could not be loaded.'));
+            }
+        },
+        getSettings() {
+            return {
+                useMainList: this.useMainList,
+                useExtendedList: this.useExtendedList,
+                customRange: this.customRange,
+                selectedFilter: this.selectedFilter,
+                minRank: this.minRank,
+                maxRank: this.maxRank,
+            };
+        },
         updateRankRange() {
             if (this.customRange) return;
 
@@ -258,102 +446,148 @@ export default {
             }
 
             this.loading = true;
+            try {
+                const fullList = await fetchList();
+                if (!fullList || fullList.some(([_, err]) => err)) {
+                    this.showToast(
+                        this.$t("List is currently broken. Wait until it's fixed to start a roulette."),
+                    );
+                    return;
+                }
 
-            const fullList = await fetchList();
-
-            if (!fullList || fullList.some(([_, err]) => err)) {
-                this.loading = false;
-                this.showToast(
-                    this.$t("List is currently broken. Wait until it's fixed to start a roulette."),
-                );
-                return;
-            }
-
-            const list = fullList
-                .map(([level], i) => ({
-                    rank: i + 1,
-                    id: level.id,
-                    name: level.name,
-                    video: level.verification,
-                    filters: Array.isArray(level.filters) ? level.filters : [],
-                }))
-                .filter((level) => {
-                    const inSelectedList =
-                        this.customRange ||
-                        (level.rank <= 75 && this.useMainList) ||
-                        (level.rank > 75 && level.rank <= 150 && this.useExtendedList);
-                    if (!inSelectedList || level.rank < minRank || level.rank > maxRank) {
-                        return false;
-                    }
-
-                    if (
-                        this.selectedFilter &&
-                        !level.filters.some(
+                const list = fullList
+                    .map(([level], index) => ({
+                        rank: index + 1,
+                        id: level.id,
+                        name: level.name,
+                        video: level.verification,
+                        filters: Array.isArray(level.filters) ? level.filters : [],
+                    }))
+                    .filter((level) => {
+                        const inSelectedList =
+                            this.customRange ||
+                            (level.rank <= 75 && this.useMainList) ||
+                            (level.rank > 75 && level.rank <= 150 && this.useExtendedList);
+                        if (!inSelectedList || level.rank < minRank || level.rank > maxRank) {
+                            return false;
+                        }
+                        return !this.selectedFilter || level.filters.some(
                             (filter) => normalizeFilterId(filter) === this.selectedFilter,
-                        )
-                    ) {
-                        return false;
-                    }
+                        );
+                    })
+                    .map(({ rank, id, name, video }) => ({ rank, id, name, video }));
 
-                    return true;
-                })
-                .map(({ rank, id, name, video }) => ({ rank, id, name, video }));
+                if (list.length === 0) {
+                    this.showToast(this.$t('No levels match the selected options.'));
+                    return;
+                }
 
-            if (list.length === 0) {
+                const seed = [
+                    this.dailyDate,
+                    minRank,
+                    maxRank,
+                    this.selectedFilter,
+                    this.useMainList,
+                    this.useExtendedList,
+                    this.customRange,
+                ].join('|');
+                this.levels = drawRouletteLevels(list, this.mode, seed);
+                this.targets = drawRouletteTargets(this.mode, this.levels.length, seed);
+                this.showRemaining = false;
+                this.givenUp = false;
+                this.progression = [];
+                this.percentage = undefined;
+                this.stats.sessionsStarted++;
+                this.saveStats();
+                this.save();
+            } catch (error) {
+                console.error('Failed to start roulette.', error);
+                this.showToast(this.$t('Failed to start roulette.'));
+            } finally {
                 this.loading = false;
-                this.showToast(this.$t('No levels match the selected options.'));
-                return;
             }
-
-            this.levels = shuffle(list).slice(0, 100);
-            this.showRemaining = false;
-            this.givenUp = false;
-            this.progression = [];
-            this.percentage = undefined;
-
-            this.loading = false;
-            this.save();
         },
         save() {
-            localStorage.setItem(
-                'roulette',
-                JSON.stringify({
+            try {
+                localStorage.setItem('roulette', JSON.stringify({
+                    mode: this.mode,
                     levels: this.levels,
                     progression: this.progression,
-                    settings: {
-                        useMainList: this.useMainList,
-                        useExtendedList: this.useExtendedList,
-                        customRange: this.customRange,
-                        selectedFilter: this.selectedFilter,
-                        minRank: this.minRank,
-                        maxRank: this.maxRank,
-                    },
-                }),
-            );
-        },
-        onDone() {
-            if (!this.percentage) {
+                    targets: this.targets,
+                    settings: this.getSettings(),
+                    givenUp: this.givenUp,
+                    showRemaining: this.showRemaining,
+                }));
+            } catch (error) {
+                console.error('Failed to save roulette.', error);
+                this.showToast(this.$t('Roulette could not be saved.'));
                 return;
             }
-
+            this.updateShareQuery();
+        },
+        updateShareQuery() {
+            if (this.$route.query.roulette === undefined) return;
+            try {
+                const query = { ...this.$route.query };
+                query.roulette = createRouletteShareValue({
+                    mode: this.mode,
+                    settings: this.getSettings(),
+                    levels: this.levels,
+                    progression: this.progression,
+                    targets: this.targets,
+                    givenUp: this.givenUp,
+                    showRemaining: this.showRemaining,
+                });
+                this.$router.replace({ path: this.$route.path, query });
+            } catch (error) {
+                console.error('Failed to update roulette share URL.', error);
+                this.showToast(this.$t('Roulette share URL could not be updated.'));
+            }
+        },
+        saveStats() {
+            try {
+                localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(this.stats));
+            } catch (error) {
+                console.error('Failed to save roulette statistics.', error);
+                this.showToast(this.$t('Roulette statistics could not be saved.'));
+            }
+        },
+        recordAttempt(percentage) {
+            this.stats = updateRouletteStats(this.stats, percentage);
+            this.saveStats();
+        },
+        onDone() {
+            if (this.percentage === undefined || this.percentage === '') return;
+            const percentage = Number(this.percentage);
             if (
-                this.percentage <= this.currentPercentage ||
-                this.percentage > 100
+                !Number.isInteger(percentage) ||
+                percentage > 100
             ) {
                 this.showToast(this.$t('Invalid percentage.'));
                 return;
             }
+            if (percentage < this.minimumPercentage) {
+                this.showToast(this.$t('You need at least {percent}% on this level.', {
+                    percent: this.minimumPercentage,
+                }));
+                return;
+            }
 
-            this.progression.push(this.percentage);
+            this.recordAttempt(percentage);
+            this.progression.push(percentage);
             this.percentage = undefined;
 
             this.save();
         },
         onGiveUp() {
             this.givenUp = true;
-
-            // Save progress
-            localStorage.removeItem('roulette');
+            this.stats = recordRouletteAbandonment(this.stats);
+            this.saveStats();
+            this.save();
+        },
+        showRemainingLevels() {
+            this.showRemaining = true;
+            this.save();
         },
         onImport() {
             if (
@@ -376,53 +610,59 @@ export default {
             }
 
             try {
-                const roulette = JSON.parse(await file.text());
-
-                if (!roulette.levels || !roulette.progression) {
+                const session = normalizeRouletteSession(JSON.parse(await file.text()));
+                if (!session || session.levels.length === 0) {
                     this.showToast(this.$t('Invalid file.'));
                     return;
                 }
 
-                this.levels = roulette.levels;
-                this.progression = roulette.progression;
-                if (roulette.settings) {
-                    this.useMainList = roulette.settings.useMainList ?? this.useMainList;
-                    this.useExtendedList = roulette.settings.useExtendedList ?? this.useExtendedList;
-                    this.customRange = roulette.settings.customRange ?? this.customRange;
-                    this.selectedFilter = roulette.settings.selectedFilter ?? this.selectedFilter;
-                    this.minRank = roulette.settings.minRank ?? this.minRank;
-                    this.maxRank = roulette.settings.maxRank ?? this.maxRank;
-                }
+                this.applySession(session);
                 this.save();
-                this.givenUp = false;
-                this.showRemaining = false;
-                this.percentage = undefined;
             } catch {
                 this.showToast(this.$t('Invalid file.'));
                 return;
             }
         },
         onExport() {
-            const file = new Blob(
-                [JSON.stringify({
-                    levels: this.levels,
-                    progression: this.progression,
-                    settings: {
-                        useMainList: this.useMainList,
-                        useExtendedList: this.useExtendedList,
-                        customRange: this.customRange,
-                        selectedFilter: this.selectedFilter,
-                        minRank: this.minRank,
-                        maxRank: this.maxRank,
-                    },
-                })],
-                { type: 'application/json' },
-            );
+            const file = new Blob([JSON.stringify({
+                mode: this.mode,
+                levels: this.levels,
+                progression: this.progression,
+                targets: this.targets,
+                settings: this.getSettings(),
+                givenUp: this.givenUp,
+                showRemaining: this.showRemaining,
+            })], { type: 'application/json' });
             const a = document.createElement('a');
             a.href = URL.createObjectURL(file);
             a.download = 'tsl_roulette';
             a.click();
             URL.revokeObjectURL(a.href);
+        },
+        async onShare() {
+            try {
+                const shared = createRouletteShareValue({
+                    mode: this.mode,
+                    settings: this.getSettings(),
+                    levels: this.levels,
+                    progression: this.progression,
+                    targets: this.targets,
+                    givenUp: this.givenUp,
+                    showRemaining: this.showRemaining,
+                });
+                const url = new URL(window.location.href);
+                url.searchParams.set('roulette', shared);
+                await navigator.clipboard.writeText(url.toString());
+                this.showToast(this.$t('Share link copied.'));
+            } catch (error) {
+                console.error('Failed to copy roulette share link.', error);
+                this.showToast(this.$t('Could not copy share link.'));
+            }
+        },
+        clearStats() {
+            if (!window.confirm(this.$t('Reset roulette statistics?'))) return;
+            this.stats = emptyStats();
+            this.saveStats();
         },
         showToast(msg) {
             this.toasts.push(msg);

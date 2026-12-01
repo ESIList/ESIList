@@ -4,6 +4,7 @@ import { fetchEditors, fetchRuns } from "../content.js";
 
 import Spinner from "../components/Spinner.js";
 import LevelAuthors from "../components/List/LevelAuthors.js";
+import { getPlayerRoute } from "../route-paths.mjs";
 
 const roleIconMap = {
     owner: "crown",
@@ -78,7 +79,7 @@ export default {
                                     <p>{{ record.percent }}%</p>
 
                                     <router-link
-                                        :to="{ path: '/leaderboard', query: { player: record.user } }"
+                                        :to="getPlayerRoute(record.user)"
                                         class="profile-link"
                                     >
                                         <img
@@ -233,6 +234,7 @@ export default {
         this.loading = false;
     },
     methods: {
+        getPlayerRoute,
         embed,
         selectRun(index) {
             this.selected = index;

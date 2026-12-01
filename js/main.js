@@ -172,7 +172,7 @@ app.config.globalProperties.$t = (message, values) =>
     translate(store.language, message, values);
 
 const router = VueRouter.createRouter({
-    history: VueRouter.createWebHashHistory(),
+    history: VueRouter.createWebHistory(),
     routes,
 });
 

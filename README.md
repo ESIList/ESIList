@@ -89,6 +89,11 @@ points are added, preventing circular eligibility. **Changelog** adds and remove
 displayed on the Changelog page. **Site settings** updates the version label
 shown in the header, stored in `data/_site_config.json`.
 
+The public **Achievements** catalog is available from the **List** menu and
+shows each achievement's point value and earning rule. The comparator supports
+searching and swapping the selected levels or profiles, and profile comparisons
+include earned achievement details.
+
 Creating, moving, or deleting a listed level updates `data/_list.json` and
 adds position-history entries for every level whose rank changes. Deleting a
 level removes its JSON file from the repository after confirmation. A
@@ -117,6 +122,18 @@ its existing release notes.
 After changing `worker/index.mjs`, redeploy the Worker with
 `npx wrangler@latest deploy --config worker/wrangler.toml`. Publish the website
 changes through the configured Cloudflare Pages deployment.
+
+The site uses shareable player and level URLs, such as `/player/Name` and
+`/level-name`. Cloudflare Pages uses the root `_redirects` file to serve
+`index.html` for these routes on direct visits; local static servers should
+provide an equivalent single-page-app fallback.
+
+The Roulette page offers single-draw and daily challenge modes. Each daily
+challenge selects up to five levels and assigns each a repeatable random target
+from 1% to 100%, shared for the UTC day when filters and rank range match.
+Players enter their result and must meet the level's target. Session progress
+and personal statistics are saved locally; share links preserve the targets,
+selected levels, and progress.
 
 ---
 

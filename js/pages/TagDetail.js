@@ -1,8 +1,8 @@
-import { store } from "../main.js";
 import { fetchList } from "../content.js";
 import tags from "../components/List/Tags.js";
 import Spinner from "../components/Spinner.js";
 import LevelAuthors from "../components/List/LevelAuthors.js";
+import { getLevelRoute } from "../route-paths.mjs";
 
 export default {
     components: { Spinner, LevelAuthors },
@@ -77,8 +77,7 @@ export default {
             this.$router.push("/tags");
         },
         selectLevel(level) {
-            store.selectedLevelId = level.id;
-            this.$router.push("/");
+            this.$router.push(getLevelRoute(level, this.list));
         }
     }
 };

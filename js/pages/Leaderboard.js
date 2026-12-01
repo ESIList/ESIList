@@ -5,6 +5,7 @@ import Spinner from '../components/Spinner.js';
 import tags from "../components/List/Tags.js";
 import filterRegistry, { resolveFilter } from "../components/List/Filters.js";
 import { store } from '../main.js';
+import { getLevelRoute, getPlayerRoute } from '../route-paths.mjs';
 
 
 let chart = null;
@@ -568,7 +569,15 @@ export default {
                     this.renderChart();
                 }
             });
-        }
+        },
+        '$route.params.playerName'(playerName) {
+            if (!this.loading) this.syncPlayerFromRoute(playerName);
+        },
+        '$route.query.player'(playerName) {
+            if (this.loading || !playerName) return;
+            const matchedName = this.syncPlayerFromRoute(playerName);
+            this.$router.replace(matchedName ? getPlayerRoute(matchedName) : '/leaderboard');
+        },
     },
 
     async mounted() {
@@ -585,15 +594,10 @@ export default {
             this.leaderboard = leaderboard;
             this.err = err;
             this.allLevels = allLevels;
-            const playerFromQuery = this.$route.query.player;
-            if (playerFromQuery) {
-                const index = this.leaderboard.findIndex(
-                    entry => entry.user.toLowerCase() === playerFromQuery.toLowerCase()
-                );
-                if (index !== -1) {
-                    this.selected = index;
-                    this.showingGlobalGraph = false;
-                }
+            const playerFromRoute = this.$route.params.playerName || this.$route.query.player;
+            const matchedName = this.syncPlayerFromRoute(playerFromRoute);
+            if (this.$route.query.player) {
+                this.$router.replace(matchedName ? getPlayerRoute(matchedName) : '/leaderboard');
             }
 
             console.log('allLevels sample:', this.allLevels[0]);
@@ -623,13 +627,37 @@ export default {
             return this.playerColors[playerName] || '#999999';
         },
 
+        syncPlayerFromRoute(playerName) {
+            if (!playerName) {
+                this.showingGlobalGraph = true;
+                return null;
+            }
+
+            const index = this.leaderboard.findIndex(
+                entry => entry.user.toLowerCase() === String(playerName).toLowerCase()
+            );
+            if (index < 0) {
+                this.showingGlobalGraph = true;
+                if (this.$route.params.playerName) this.$router.replace('/leaderboard');
+                return null;
+            }
+
+            this.selected = index;
+            this.showingGlobalGraph = false;
+            return this.leaderboard[index].user;
+        },
+
         selectPlayer(index) {
+            const player = this.leaderboard[index];
+            if (!player) return;
             this.selected = index;
             this.showingGlobalGraph = false;
             this.activePlayerSection = 'main';
             this.activeTagId = '';
             this.activeFilterId = '';
             this.activeBrowserGroup = 'recommendations';
+            const path = getPlayerRoute(player.user);
+            if (this.$route.path !== path) this.$router.push(path);
             if (window.matchMedia("(max-width: 900px), (pointer: coarse)").matches) {
                 window.scrollTo({ top: 0, behavior: "smooth" });
             }
@@ -669,12 +697,12 @@ export default {
         },
 
         selectRecommendedLevel(level) {
-            store.selectedLevelId = level.id;
-            this.$router.push('/');
+            this.$router.push(getLevelRoute(level, this.allLevels));
         },
 
         showGlobalGraph() {
             this.showingGlobalGraph = true;
+            if (this.$route.path !== '/leaderboard') this.$router.push('/leaderboard');
         },
 
         cleanText(value) {

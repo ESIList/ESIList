@@ -1,0 +1,102 @@
+import { fetchAchievements } from '../content.js';
+import Spinner from '../components/Spinner.js';
+
+const ruleDescriptions = {
+    completed: 'Complete at least {threshold} levels',
+    verified: 'Verify at least {threshold} levels',
+    points: 'Reach {threshold} level points',
+    rank: 'Reach the top {threshold} in the base leaderboard',
+};
+
+export default {
+    components: { Spinner },
+    template: `
+        <main v-if="loading" class="page-achievements">
+            <Spinner />
+        </main>
+        <main v-else class="page-achievements">
+            <div class="achievements-container">
+                <div class="achievements-heading">
+                    <p class="achievements-eyebrow">{{ $t('Achievement catalog') }}</p>
+                    <h1>{{ $t('Achievements') }}</h1>
+                    <p>{{ $t('Browse every achievement, its point value, and how it can be earned.') }}</p>
+                </div>
+
+                <p v-if="loadError" class="achievements-message" role="alert">
+                    {{ $t('Could not load achievements.') }}
+                </p>
+                <template v-else>
+                    <div class="achievements-toolbar">
+                        <label for="achievement-search">{{ $t('Search achievements') }}</label>
+                        <input
+                            id="achievement-search"
+                            v-model.trim="search"
+                            type="search"
+                            :placeholder="$t('Search by name or description')"
+                        />
+                        <p role="status">
+                            {{ $t('Showing {count} of {total} achievements', {
+                                count: filteredAchievements.length,
+                                total: achievements.length,
+                            }) }}
+                        </p>
+                    </div>
+
+                    <p v-if="!achievements.length" class="achievements-message">
+                        {{ $t('No achievements have been created yet.') }}
+                    </p>
+                    <p v-else-if="!filteredAchievements.length" class="achievements-message">
+                        {{ $t('No achievements match your search.') }}
+                    </p>
+                    <section v-else class="achievement-catalog" :aria-label="$t('Achievement catalog')">
+                        <article
+                            v-for="achievement in filteredAchievements"
+                            :key="achievement.id"
+                            class="achievement-catalog-card"
+                        >
+                            <span class="achievement-catalog-icon" aria-hidden="true">{{ achievement.icon }}</span>
+                            <div class="achievement-catalog-details">
+                                <h2>{{ achievement.name }}</h2>
+                                <p>{{ achievement.description }}</p>
+                                <div class="achievement-catalog-meta">
+                                    <strong>+{{ achievement.points }} {{ $t('Achievement points') }}</strong>
+                                    <span>{{ ruleDescription(achievement) }}</span>
+                                </div>
+                            </div>
+                        </article>
+                    </section>
+                </template>
+            </div>
+        </main>
+    `,
+    data: () => ({
+        achievements: [],
+        loading: true,
+        loadError: false,
+        search: '',
+    }),
+    computed: {
+        filteredAchievements() {
+            const query = this.search.toLocaleLowerCase();
+            return this.achievements.filter((achievement) =>
+                `${achievement.name} ${achievement.description}`.toLocaleLowerCase().includes(query),
+            );
+        },
+    },
+    methods: {
+        ruleDescription(achievement) {
+            if (!achievement.rule) return this.$t('Manual award only');
+            const message = ruleDescriptions[achievement.rule.type];
+            return this.$t(message, { threshold: achievement.rule.threshold });
+        },
+    },
+    async mounted() {
+        const data = await fetchAchievements();
+        if (data) {
+            this.achievements = data.achievements;
+        } else {
+            this.loadError = true;
+        }
+        this.loading = false;
+    },
+};

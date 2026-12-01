@@ -18,14 +18,15 @@
         <link rel="stylesheet" type="text/css" href="/css/typography.css" />
         <link rel="stylesheet" type="text/css" href="/css/main.css" />
         <link rel="stylesheet" type="text/css" href="/css/pages/list.css" />
-        <link rel="stylesheet" type="text/css" href="/css/pages/comparator.css?v=2" />
+        <link rel="stylesheet" type="text/css" href="/css/pages/comparator.css?v=3" />
+        <link rel="stylesheet" type="text/css" href="/css/pages/achievements.css" />
         <link rel="stylesheet" type="text/css" href="/css/pages/tags.css" />
         <link
             rel="stylesheet"
             type="text/css"
             href="/css/pages/leaderboard.css?v=7"
         />
-        <link rel="stylesheet" type="text/css" href="/css/pages/roulette.css" />
+        <link rel="stylesheet" type="text/css" href="/css/pages/roulette.css?v=4" />
         <link rel="stylesheet" type="text/css" href="/css/components/nav.css" />
         <link rel="stylesheet" type="text/css" href="/css/components/btn.css" />
         <link
@@ -33,7 +34,6 @@
             type="text/css"
             href="/css/components/tabs.css"
         />
-        <link rel="stylesheet" type="text/css" href="/css/pages/roulette.css" />
         <link rel="stylesheet" type="text/css" href="/css/pages/changelog.css" />
         <link rel="stylesheet" type="text/css" href="/css/pages/admin-records.css" />
         <link rel="stylesheet" type="text/css" href="/css/components/nav.css" />
@@ -54,7 +54,7 @@
                     <details class="nav__menu-group" name="site-navigation">
                         <summary
                             class="nav__tab nav__menu-trigger"
-                            :class="{ 'router-link-active': ['/', '/runs', '/leaderboard'].includes($route.path) }"
+                            :class="{ 'router-link-active': ['/', '/runs', '/leaderboard', '/achievements'].includes($route.path) || $route.name === 'level' || $route.path.startsWith('/player/') }"
                         >
                             <span class="type-label-lg">{{ $t('List') }}</span>
                             <span class="nav__menu-chevron" aria-hidden="true">▾</span>
@@ -65,6 +65,9 @@
                             </router-link>
                             <router-link class="nav__menu-item" to="/leaderboard" @click="$event.currentTarget.closest('details').open = false">
                                 <span class="type-label-lg">{{ $t('Leaderboard') }}</span>
+                            </router-link>
+                            <router-link class="nav__menu-item" to="/achievements" @click="$event.currentTarget.closest('details').open = false">
+                                <span class="type-label-lg">{{ $t('Achievements') }}</span>
                             </router-link>
                             <router-link class="nav__menu-item" to="/runs" @click="$event.currentTarget.closest('details').open = false">
                                 <span class="type-label-lg">{{ $t('Verifications') }}</span>
