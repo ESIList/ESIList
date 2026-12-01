@@ -1,4 +1,16 @@
 {
-    "achievements": [],
+    "achievements": [
+        {
+            "id": "10levels",
+            "name": "10 LEVELS",
+            "description": "Beat 10 Levels on the List",
+            "icon": "🏆",
+            "points": 50,
+            "rule": {
+                "type": "completed",
+                "threshold": 10
+            }
+        }
+    ],
     "awards": []
 }
