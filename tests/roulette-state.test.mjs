@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
     createRouletteShareValue,
     drawRouletteLevels,
-    drawRouletteTargets,
+    drawRouletteTarget,
     normalizeRouletteSession,
     parseRouletteShareValue,
     recordRouletteAbandonment,
@@ -17,26 +17,45 @@ const levels = Array.from({ length: 8 }, (_, index) => ({
     video: '',
 }));
 
-test('draws a single level or five repeatable daily levels with random targets', () => {
+test('draws one level for a quick spin and five repeatable levels for a daily challenge', () => {
     const dailyA = drawRouletteLevels(levels, 'daily', '2026-12-01');
     const dailyB = drawRouletteLevels(levels, 'daily', '2026-12-01');
-    const targetsA = drawRouletteTargets('daily', 5, '2026-12-01');
-    const targetsB = drawRouletteTargets('daily', 5, '2026-12-01');
     const extendedList = Array.from({ length: 150 }, (_, index) => ({ id: index }));
 
     assert.equal(drawRouletteLevels(levels, 'single').length, 1);
     assert.equal(dailyA.length, 5);
     assert.deepEqual(dailyA, dailyB);
-    assert.equal(targetsA.length, 5);
-    assert.deepEqual(targetsA, targetsB);
-    assert.ok(targetsA.every((target) => Number.isInteger(target) && target >= 1 && target <= 100));
     assert.notDeepEqual(levels.slice(0, dailyA.length), dailyA);
-    assert.deepEqual(drawRouletteTargets('single', 1, '2026-12-01'), [null]);
-    assert.throws(() => drawRouletteTargets('daily', 6, '2026-12-01'), RangeError);
-    assert.throws(() => drawRouletteTargets('single', 2, '2026-12-01'), RangeError);
     assert.equal(drawRouletteLevels(levels, 'practice').length, levels.length);
     assert.equal(drawRouletteLevels(extendedList, 'practice').length, 100);
     assert.equal(levels[0].id, '1');
+});
+
+test('draws a random single-draw target and validates it through saved and shared sessions', () => {
+    assert.equal(drawRouletteTarget(() => 0), 1);
+    assert.equal(drawRouletteTarget(() => 0.999999), 100);
+    assert.throws(() => drawRouletteTarget(() => 1), RangeError);
+
+    const session = {
+        mode: 'single',
+        target: 73,
+        levels: levels.slice(0, 1),
+        progression: [73],
+    };
+    const normalized = normalizeRouletteSession(session);
+    assert.equal(normalized.target, 73);
+    assert.equal(normalizeRouletteSession({ ...session, progression: [72] }), null);
+
+    const shared = parseRouletteShareValue(createRouletteShareValue(session));
+    assert.equal(shared.target, 73);
+    assert.deepEqual(shared.progression, [73]);
+    assert.equal(parseRouletteShareValue(JSON.stringify({
+        version: 1,
+        mode: 'single',
+        target: 73,
+        ids: ['1'],
+        progression: [72],
+    })), null);
 });
 
 test('shares the selected level order and validates imported session progress', () => {
@@ -45,7 +64,6 @@ test('shares the selected level order and validates imported session progress', 
         settings: { selectedFilter: 'ship' },
         levels: levels.slice(0, 3),
         progression: [24, 58],
-        targets: [20, 50, 80],
         givenUp: true,
         showRemaining: true,
     };
@@ -53,6 +71,7 @@ test('shares the selected level order and validates imported session progress', 
 
     assert.deepEqual(parseRouletteShareValue(payload), {
         mode: 'daily',
+        target: null,
         settings: {
             useMainList: true,
             useExtendedList: true,
@@ -63,7 +82,6 @@ test('shares the selected level order and validates imported session progress', 
         },
         ids: ['1', '2', '3'],
         progression: [24, 58],
-        targets: [20, 50, 80],
         givenUp: true,
         showRemaining: true,
     });
@@ -94,24 +112,6 @@ test('shares the selected level order and validates imported session progress', 
         levels: levels.slice(0, 2),
         progression: [100, 42],
     }).progression, [100, 42]);
-    assert.equal(normalizeRouletteSession({
-        mode: 'daily',
-        levels: levels.slice(0, 2),
-        progression: [74],
-        targets: [75, 40],
-    }), null);
-    assert.deepEqual(normalizeRouletteSession({
-        mode: 'daily',
-        levels: levels.slice(0, 2),
-        progression: [75],
-        targets: [75, 40],
-    }).targets, [75, 40]);
-    assert.equal(normalizeRouletteSession({
-        mode: 'daily',
-        levels: levels.slice(0, 6),
-        progression: [],
-        targets: Array(6).fill(1),
-    }), null);
 });
 
 test('tracks perfect streaks and resets the current streak on a failed or abandoned level', () => {

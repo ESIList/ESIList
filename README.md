@@ -128,12 +128,11 @@ The site uses shareable player and level URLs, such as `/player/Name` and
 `index.html` for these routes on direct visits; local static servers should
 provide an equivalent single-page-app fallback.
 
-The Roulette page offers single-draw and daily challenge modes. Each daily
-challenge selects up to five levels and assigns each a repeatable random target
-from 1% to 100%, shared for the UTC day when filters and rank range match.
-Players enter their result and must meet the level's target. Session progress
-and personal statistics are saved locally; share links preserve the targets,
-selected levels, and progress.
+The Roulette page offers a normal mode (up to 100 random levels with increasing
+percentage targets), single-draw (one random level with a random 1–100% minimum
+target), and repeatable daily modes.
+Session progress and personal statistics are saved locally; a share link
+recreates the selected levels and progress in another browser.
 
 ---
 

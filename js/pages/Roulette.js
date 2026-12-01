@@ -3,7 +3,7 @@ import { getThumbnailFromId, getYoutubeIdFromUrl } from '../util.js';
 import {
     createRouletteShareValue,
     drawRouletteLevels,
-    drawRouletteTargets,
+    drawRouletteTarget,
     normalizeRouletteSession,
     parseRouletteShareValue,
     recordRouletteAbandonment,
@@ -58,7 +58,7 @@ export default {
                     <div class="roulette-filters">
                         <label for="roulette-mode">{{ $t('Roulette mode') }}</label>
                         <select id="roulette-mode" v-model="mode" :disabled="isActive">
-                            <option v-if="mode === 'practice'" value="practice" disabled>{{ $t('Saved practice session') }}</option>
+                            <option value="practice">{{ $t('Normal') }}</option>
                             <option value="single">{{ $t('Single draw') }}</option>
                             <option value="daily">{{ $t('Daily challenge') }}</option>
                         </select>
@@ -126,24 +126,16 @@ export default {
             </div>
             <section class="levels-container">
                 <div class="levels">
-                    <section class="roulette-stats" aria-labelledby="roulette-stats-title">
-                        <div class="roulette-stats-heading">
-                            <h2 id="roulette-stats-title">{{ $t('Roulette statistics') }}</h2>
-                            <div class="roulette-stats-actions">
-                                <Btn v-if="levels.length > 0 && mode === 'single'" @click.native.prevent="onShare">{{ $t('Copy share link') }}</Btn>
-                                <Btn @click.native.prevent="clearStats">{{ $t('Reset statistics') }}</Btn>
-                            </div>
-                        </div>
-                        <dl>
-                            <div><dt>{{ $t('Sessions started') }}</dt><dd>{{ stats.sessionsStarted }}</dd></div>
-                            <div><dt>{{ $t('Levels attempted') }}</dt><dd>{{ stats.levelsAttempted }}</dd></div>
-                            <div><dt>{{ $t('Levels completed at 100%') }}</dt><dd>{{ stats.levelsCompleted }}</dd></div>
-                            <div><dt>{{ $t('Best percentage') }}</dt><dd>{{ stats.bestPercentage }}%</dd></div>
-                            <div><dt>{{ $t('Current perfect streak') }}</dt><dd>{{ stats.currentStreak }}</dd></div>
-                            <div><dt>{{ $t('Best perfect streak') }}</dt><dd>{{ stats.bestStreak }}</dd></div>
-                        </dl>
-                    </section>
                     <template v-if="levels.length > 0">
+                        <section class="roulette-session-toolbar">
+                            <div>
+                                <p class="type-label-md">{{ $t('Current mode') }}</p>
+                                <h2>{{ modeLabel }}</h2>
+                                <p>{{ $t('Progress: {completed} / {total}', { completed: progression.length, total: levels.length }) }}</p>
+                                <p v-if="mode === 'daily'">{{ $t('Daily challenge date (UTC): {date}', { date: dailyDate }) }}</p>
+                            </div>
+                            <Btn @click.native.prevent="onShare">{{ $t('Copy share link') }}</Btn>
+                        </section>
                         <!-- Completed Levels -->
                         <div class="level" v-for="(level, i) in levels.slice(0, progression.length)" :key="level.id">
                             <a :href="level.video" class="video">
@@ -152,7 +144,7 @@ export default {
                             <div class="meta">
                                 <p>#{{ level.rank }}</p>
                                 <h2>{{ level.name }}</h2>
-                                <p v-if="mode === 'daily'">{{ $t('Target: {percent}%', { percent: targets[i] }) }}</p>
+                                <p v-if="mode === 'single'">{{ $t('Target: {percent}%', { percent: target }) }}</p>
                                 <p style="color: #00b54b; font-weight: 700">{{ progression[i] }}%</p>
                             </div>
                         </div>
@@ -165,7 +157,7 @@ export default {
                                 <p>#{{ currentLevel.rank }}</p>
                                 <h2>{{ currentLevel.name }}</h2>
                                 <p>{{ currentLevel.id }}</p>
-                                <p v-if="mode === 'daily'">{{ $t('Target: {percent}%', { percent: currentTarget }) }}</p>
+                                <p v-if="mode === 'single'">{{ $t('Target: {percent}%', { percent: target }) }}</p>
                             </div>
                             <form class="actions" v-if="!givenUp">
                                 <input type="number" v-model="percentage" :placeholder="placeholder" :min="minimumPercentage" max=100>
@@ -179,6 +171,7 @@ export default {
                             <p>{{ $t('Number of levels: {count}', { count: progression.length }) }}</p>
                             <p>{{ $t('Highest percent: {percent}%', { percent: highestPercentage }) }}</p>
                             <Btn v-if="mode === 'practice' && currentPercentage < 99 && !hasCompleted" @click.native.prevent="showRemainingLevels">{{ $t('Show remaining levels') }}</Btn>
+                            <Btn @click.native.prevent="onShare">{{ $t('Copy share link') }}</Btn>
                         </div>
                         <!-- Remaining Levels -->
                         <template v-if="mode === 'practice' && givenUp && showRemaining">
@@ -194,6 +187,20 @@ export default {
                             </div>
                         </template>
                     </template>
+                    <section class="roulette-stats" aria-labelledby="roulette-stats-title">
+                        <div class="roulette-stats-heading">
+                            <h2 id="roulette-stats-title">{{ $t('Roulette statistics') }}</h2>
+                            <Btn @click.native.prevent="clearStats">{{ $t('Reset statistics') }}</Btn>
+                        </div>
+                        <dl>
+                            <div><dt>{{ $t('Sessions started') }}</dt><dd>{{ stats.sessionsStarted }}</dd></div>
+                            <div><dt>{{ $t('Levels attempted') }}</dt><dd>{{ stats.levelsAttempted }}</dd></div>
+                            <div><dt>{{ $t('Levels completed at 100%') }}</dt><dd>{{ stats.levelsCompleted }}</dd></div>
+                            <div><dt>{{ $t('Best percentage') }}</dt><dd>{{ stats.bestPercentage }}%</dd></div>
+                            <div><dt>{{ $t('Current perfect streak') }}</dt><dd>{{ stats.currentStreak }}</dd></div>
+                            <div><dt>{{ $t('Best perfect streak') }}</dt><dd>{{ stats.bestStreak }}</dd></div>
+                        </dl>
+                    </section>
                 </div>
             </section>
             <div class="toasts-container">
@@ -209,8 +216,8 @@ export default {
         loading: false,
         levels: [],
         progression: [], // list of percentages completed
-        targets: [],
-        mode: 'daily',
+        mode: 'practice',
+        target: null,
         percentage: undefined,
         givenUp: false,
         showRemaining: false,
@@ -251,11 +258,19 @@ export default {
         this.fileInput?.removeEventListener('change', this.onImportUpload);
     },
     computed: {
+        modeLabel() {
+            const labels = {
+                practice: 'Normal',
+                single: 'Single draw',
+                daily: 'Daily challenge',
+            };
+            return this.$t(labels[this.mode]);
+        },
         modeDescription() {
             const descriptions = {
-                practice: 'This saved practice session can be finished, but new practice runs are disabled.',
-                single: 'Single draw picks one random matching level.',
-                daily: 'Daily challenge draws up to five random levels and a random 1–100% target for each, shared for the UTC day when filters and rank range match.',
+                practice: 'Normal mode draws up to 100 random matching levels, requiring a higher percentage on each level.',
+                single: 'Single draw picks one random matching level and a random minimum target from 1% to 100%.',
+                daily: 'Daily challenge gives everyone the same up to five levels each day with the same filters and rank range.',
             };
             return this.$t(descriptions[this.mode]);
         },
@@ -268,19 +283,16 @@ export default {
         currentPercentage() {
             return this.progression[this.progression.length - 1] || 0;
         },
-        currentTarget() {
-            return this.targets[this.progression.length] || 1;
-        },
-        minimumPercentage() {
-            if (this.mode === 'practice') return this.currentPercentage + 1;
-            if (this.mode === 'daily') return this.currentTarget;
-            return 1;
-        },
         highestPercentage() {
             return this.progression.length ? Math.max(...this.progression) : 0;
         },
         placeholder() {
             return this.$t('At least {percent}%', { percent: this.minimumPercentage });
+        },
+        minimumPercentage() {
+            if (this.mode === 'practice') return this.currentPercentage + 1;
+            if (this.mode === 'single' && this.target !== null) return this.target;
+            return 1;
         },
         hasCompleted() {
             if (this.levels.length === 0) return false;
@@ -336,8 +348,8 @@ export default {
         applySession(session) {
             this.levels = session.levels;
             this.progression = session.progression;
-            this.targets = session.targets;
             this.mode = session.mode;
+            this.target = session.target;
             this.applySettings(session.settings);
             this.givenUp = session.givenUp;
             this.showRemaining = session.showRemaining;
@@ -377,7 +389,7 @@ export default {
                     settings: shared.settings,
                     levels,
                     progression: shared.progression,
-                    targets: shared.targets,
+                    target: shared.target,
                     givenUp: shared.givenUp,
                     showRemaining: shared.showRemaining,
                 });
@@ -492,7 +504,7 @@ export default {
                     this.customRange,
                 ].join('|');
                 this.levels = drawRouletteLevels(list, this.mode, seed);
-                this.targets = drawRouletteTargets(this.mode, this.levels.length, seed);
+                this.target = this.mode === 'single' ? drawRouletteTarget() : null;
                 this.showRemaining = false;
                 this.givenUp = false;
                 this.progression = [];
@@ -513,7 +525,7 @@ export default {
                     mode: this.mode,
                     levels: this.levels,
                     progression: this.progression,
-                    targets: this.targets,
+                    target: this.target,
                     settings: this.getSettings(),
                     givenUp: this.givenUp,
                     showRemaining: this.showRemaining,
@@ -534,7 +546,7 @@ export default {
                     settings: this.getSettings(),
                     levels: this.levels,
                     progression: this.progression,
-                    targets: this.targets,
+                    target: this.target,
                     givenUp: this.givenUp,
                     showRemaining: this.showRemaining,
                 });
@@ -561,15 +573,10 @@ export default {
             const percentage = Number(this.percentage);
             if (
                 !Number.isInteger(percentage) ||
+                percentage < this.minimumPercentage ||
                 percentage > 100
             ) {
                 this.showToast(this.$t('Invalid percentage.'));
-                return;
-            }
-            if (percentage < this.minimumPercentage) {
-                this.showToast(this.$t('You need at least {percent}% on this level.', {
-                    percent: this.minimumPercentage,
-                }));
                 return;
             }
 
@@ -628,7 +635,7 @@ export default {
                 mode: this.mode,
                 levels: this.levels,
                 progression: this.progression,
-                targets: this.targets,
+                target: this.target,
                 settings: this.getSettings(),
                 givenUp: this.givenUp,
                 showRemaining: this.showRemaining,
@@ -646,7 +653,7 @@ export default {
                     settings: this.getSettings(),
                     levels: this.levels,
                     progression: this.progression,
-                    targets: this.targets,
+                    target: this.target,
                     givenUp: this.givenUp,
                     showRemaining: this.showRemaining,
                 });

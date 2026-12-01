@@ -108,28 +108,24 @@ export function drawRouletteLevels(levels, mode, seed = '', random = Math.random
     return shuffleWithRandom(levels, source).slice(0, limit);
 }
 
-export function drawRouletteTargets(mode, count, seed = '') {
-    if (!rouletteModes.includes(mode)) throw new RangeError('Unknown roulette mode.');
-    const limit = mode === 'single' ? 1 : mode === 'daily' ? 5 : 100;
-    if (!Number.isInteger(count) || count < 0 || count > limit) {
-        throw new RangeError(`Target count must be between 0 and ${limit}.`);
+export function drawRouletteTarget(random = Math.random) {
+    const value = random();
+    if (!Number.isFinite(value) || value < 0 || value >= 1) {
+        throw new RangeError('The random source must return a number from 0 to less than 1.');
     }
-    if (mode !== 'daily') return Array(count).fill(null);
-
-    const random = seededRandom(`${seed}|targets`);
-    return Array.from({ length: count }, () => Math.floor(random() * 100) + 1);
+    return Math.floor(value * 100) + 1;
 }
 
-function normalizeProgression(progression, levelCount, mode, targets) {
+function normalizeProgression(progression, levelCount, mode, target) {
     if (!Array.isArray(progression) || progression.length > levelCount) return null;
     let previous = 0;
-    for (const [index, value] of progression.entries()) {
+    for (const value of progression) {
         if (
             !Number.isInteger(value) ||
             value < 1 ||
             value > 100 ||
             (mode === 'practice' && value <= previous) ||
-            (mode === 'daily' && value < targets[index])
+            (mode === 'single' && target !== null && value < target)
         ) {
             return null;
         }
@@ -138,29 +134,17 @@ function normalizeProgression(progression, levelCount, mode, targets) {
     return [...progression];
 }
 
-function normalizeTargets(targets, levelCount, mode) {
-    if (targets === undefined) {
-        return Array.from({ length: levelCount }, () => mode === 'daily' ? 1 : null);
-    }
-    if (!Array.isArray(targets) || targets.length !== levelCount) return null;
-
-    if (mode === 'daily') {
-        return targets.every((target) =>
-            Number.isInteger(target) && target >= 1 && target <= 100
-        ) ? [...targets] : null;
-    }
-    return targets.every((target) => target === null)
-        ? [...targets]
-        : null;
-}
-
 export function normalizeRouletteSession(session) {
     if (!session || typeof session !== 'object' || !Array.isArray(session.levels)) return null;
     const mode = session.mode === undefined
         ? 'practice'
         : rouletteModes.includes(session.mode) ? session.mode : null;
-    const levelLimit = mode === 'single' ? 1 : mode === 'daily' ? 5 : 100;
-    if (!mode || session.levels.length > levelLimit) return null;
+    if (!mode || session.levels.length > 100) return null;
+    const target = session.target === undefined ? null : session.target;
+    if (
+        target !== null &&
+        (mode !== 'single' || !Number.isInteger(target) || target < 1 || target > 100)
+    ) return null;
     const levels = [];
     for (const [index, level] of session.levels.entries()) {
         if (!level || (typeof level.id !== 'string' && typeof level.id !== 'number')) return null;
@@ -174,16 +158,14 @@ export function normalizeRouletteSession(session) {
         });
     }
 
-    const targets = normalizeTargets(session.targets, levels.length, mode);
-    if (!targets) return null;
-    const progression = normalizeProgression(session.progression, levels.length, mode, targets);
+    const progression = normalizeProgression(session.progression, levels.length, mode, target);
     if (!progression) return null;
     return {
         mode,
+        target,
         settings: normalizeRouletteSettings(session.settings),
         levels,
         progression,
-        targets,
         givenUp: session.givenUp === true,
         showRemaining: session.showRemaining === true,
     };
@@ -198,10 +180,10 @@ export function createRouletteShareValue(session) {
     const value = JSON.stringify({
         version: 1,
         mode: normalized.mode,
+        target: normalized.target,
         settings: normalized.settings,
         ids: normalized.levels.map((level) => level.id),
         progression: normalized.progression,
-        targets: normalized.targets,
         givenUp: normalized.givenUp,
         showRemaining: normalized.showRemaining,
     });
@@ -224,7 +206,7 @@ export function parseRouletteShareValue(value) {
         !rouletteModes.includes(payload.mode) ||
         !Array.isArray(payload.ids) ||
         payload.ids.length === 0 ||
-        payload.ids.length > (payload.mode === 'single' ? 1 : payload.mode === 'daily' ? 5 : 100)
+        payload.ids.length > 100
     ) {
         return null;
     }
@@ -233,17 +215,20 @@ export function parseRouletteShareValue(value) {
         typeof id === 'string' || typeof id === 'number' ? String(id) : ''
     );
     if (ids.some((id) => !id) || new Set(ids).size !== ids.length) return null;
-    const targets = normalizeTargets(payload.targets, ids.length, payload.mode);
-    if (!targets) return null;
-    const progression = normalizeProgression(payload.progression, ids.length, payload.mode, targets);
+    const target = payload.target === undefined ? null : payload.target;
+    if (
+        target !== null &&
+        (payload.mode !== 'single' || !Number.isInteger(target) || target < 1 || target > 100)
+    ) return null;
+    const progression = normalizeProgression(payload.progression, ids.length, payload.mode, target);
     if (!progression) return null;
 
     return {
         mode: payload.mode,
+        target,
         settings: normalizeRouletteSettings(payload.settings),
         ids,
         progression,
-        targets,
         givenUp: payload.givenUp === true,
         showRemaining: payload.showRemaining === true,
     };
