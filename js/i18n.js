@@ -348,8 +348,6 @@ const spanish = {
     "Target: {percent}%": "Objetivo: {percent}%",
     "Daily challenge gives everyone the same up to five levels each day with the same filters and rank range.": "El desafío diario propone los mismos cinco niveles como máximo para todos cada día si usan los mismos filtros y rango de puestos.",
     "Daily challenge date (UTC): {date}": "Fecha del desafío diario (UTC): {date}",
-    "Current mode": "Modo actual",
-    "Progress: {completed} / {total}": "Progreso: {completed} / {total}",
     "Copy share link": "Copiar enlace para compartir",
     "Roulette statistics": "Estadísticas de la ruleta",
     "Reset statistics": "Reiniciar estadísticas",

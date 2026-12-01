@@ -126,16 +126,24 @@ export default {
             </div>
             <section class="levels-container">
                 <div class="levels">
-                    <template v-if="levels.length > 0">
-                        <section class="roulette-session-toolbar">
-                            <div>
-                                <p class="type-label-md">{{ $t('Current mode') }}</p>
-                                <h2>{{ modeLabel }}</h2>
-                                <p>{{ $t('Progress: {completed} / {total}', { completed: progression.length, total: levels.length }) }}</p>
-                                <p v-if="mode === 'daily'">{{ $t('Daily challenge date (UTC): {date}', { date: dailyDate }) }}</p>
+                    <section class="roulette-stats" aria-labelledby="roulette-stats-title">
+                        <div class="roulette-stats-heading">
+                            <h2 id="roulette-stats-title">{{ $t('Roulette statistics') }}</h2>
+                            <div class="roulette-stats-actions">
+                                <Btn v-if="levels.length > 0 && mode === 'single'" @click.native.prevent="onShare">{{ $t('Copy share link') }}</Btn>
+                                <Btn @click.native.prevent="clearStats">{{ $t('Reset statistics') }}</Btn>
                             </div>
-                            <Btn @click.native.prevent="onShare">{{ $t('Copy share link') }}</Btn>
-                        </section>
+                        </div>
+                        <dl>
+                            <div><dt>{{ $t('Sessions started') }}</dt><dd>{{ stats.sessionsStarted }}</dd></div>
+                            <div><dt>{{ $t('Levels attempted') }}</dt><dd>{{ stats.levelsAttempted }}</dd></div>
+                            <div><dt>{{ $t('Levels completed at 100%') }}</dt><dd>{{ stats.levelsCompleted }}</dd></div>
+                            <div><dt>{{ $t('Best percentage') }}</dt><dd>{{ stats.bestPercentage }}%</dd></div>
+                            <div><dt>{{ $t('Current perfect streak') }}</dt><dd>{{ stats.currentStreak }}</dd></div>
+                            <div><dt>{{ $t('Best perfect streak') }}</dt><dd>{{ stats.bestStreak }}</dd></div>
+                        </dl>
+                    </section>
+                    <template v-if="levels.length > 0">
                         <!-- Completed Levels -->
                         <div class="level" v-for="(level, i) in levels.slice(0, progression.length)" :key="level.id">
                             <a :href="level.video" class="video">
@@ -171,7 +179,6 @@ export default {
                             <p>{{ $t('Number of levels: {count}', { count: progression.length }) }}</p>
                             <p>{{ $t('Highest percent: {percent}%', { percent: highestPercentage }) }}</p>
                             <Btn v-if="mode === 'practice' && currentPercentage < 99 && !hasCompleted" @click.native.prevent="showRemainingLevels">{{ $t('Show remaining levels') }}</Btn>
-                            <Btn @click.native.prevent="onShare">{{ $t('Copy share link') }}</Btn>
                         </div>
                         <!-- Remaining Levels -->
                         <template v-if="mode === 'practice' && givenUp && showRemaining">
@@ -187,20 +194,6 @@ export default {
                             </div>
                         </template>
                     </template>
-                    <section class="roulette-stats" aria-labelledby="roulette-stats-title">
-                        <div class="roulette-stats-heading">
-                            <h2 id="roulette-stats-title">{{ $t('Roulette statistics') }}</h2>
-                            <Btn @click.native.prevent="clearStats">{{ $t('Reset statistics') }}</Btn>
-                        </div>
-                        <dl>
-                            <div><dt>{{ $t('Sessions started') }}</dt><dd>{{ stats.sessionsStarted }}</dd></div>
-                            <div><dt>{{ $t('Levels attempted') }}</dt><dd>{{ stats.levelsAttempted }}</dd></div>
-                            <div><dt>{{ $t('Levels completed at 100%') }}</dt><dd>{{ stats.levelsCompleted }}</dd></div>
-                            <div><dt>{{ $t('Best percentage') }}</dt><dd>{{ stats.bestPercentage }}%</dd></div>
-                            <div><dt>{{ $t('Current perfect streak') }}</dt><dd>{{ stats.currentStreak }}</dd></div>
-                            <div><dt>{{ $t('Best perfect streak') }}</dt><dd>{{ stats.bestStreak }}</dd></div>
-                        </dl>
-                    </section>
                 </div>
             </section>
             <div class="toasts-container">
