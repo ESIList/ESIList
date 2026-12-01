@@ -6430,9 +6430,9 @@
       "date": "2026-12-01",
       "players": {
         "cauri": {
-          "total": 5887.716,
+          "total": 5937.716,
           "levelPoints": 5887.716,
-          "achievementPoints": 0,
+          "achievementPoints": 50,
           "levelCount": 67,
           "levels": {
             "NOMAD": {
@@ -6706,9 +6706,9 @@
           }
         },
         "itzniw": {
-          "total": 2766.407,
+          "total": 2816.407,
           "levelPoints": 2766.407,
-          "achievementPoints": 0,
+          "achievementPoints": 50,
           "levelCount": 53,
           "levels": {
             "FIREPOWER": {
@@ -6926,9 +6926,9 @@
           }
         },
         "ExoRK28": {
-          "total": 951.522,
+          "total": 1001.522,
           "levelPoints": 951.522,
-          "achievementPoints": 0,
+          "achievementPoints": 50,
           "levelCount": 18,
           "levels": {
             "QUANTUM PROCESSING": {
@@ -7008,9 +7008,9 @@
           }
         },
         "Ninjedu": {
-          "total": 402.497,
+          "total": 452.497,
           "levelPoints": 402.497,
-          "achievementPoints": 0,
+          "achievementPoints": 50,
           "levelCount": 13,
           "levels": {
             "REVERENCE": {
