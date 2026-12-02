@@ -121,6 +121,7 @@ export async function fetchLeaderboard(levelList, achievementData) {
     const res = applyAchievementPoints(
         calculateLeaderboard(levels, list.length),
         achievements,
+        list.length,
     );
 
     const allLevels = levels
@@ -139,5 +140,5 @@ export async function fetchLeaderboard(levelList, achievementData) {
             records: Array.isArray(level.records) ? level.records : [],
         }));
 
-    return [res, errs, allLevels];
+    return [res, errs, allLevels, list.length];
 }

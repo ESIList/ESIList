@@ -41,6 +41,7 @@ async function updatePlayerGraphs() {
     const leaderboard = applyAchievementPoints(
         calculateLeaderboard(levels, list.length),
         achievementData,
+        list.length,
     );
     const newSnapshot = {
         date: currentDate,

@@ -37,13 +37,26 @@ function isValidAchievementData(value) {
         if (hasRules === hasLegacyRule) return false;
 
         const rules = hasRules ? achievement.rules : achievement.rule === null ? [] : [achievement.rule];
-        if (!Array.isArray(rules) || rules.some((rule) =>
-            !rule || Array.isArray(rule) || typeof rule !== 'object' ||
-            !['completed', 'verified', 'points', 'rank'].includes(rule.type) ||
-            !Number.isSafeInteger(rule.threshold) ||
-            rule.threshold < 1 ||
-            rule.threshold > (rule.type === 'rank' ? 300 : 1_000_000),
-        )) {
+        if (!Array.isArray(rules) || rules.some((rule) => {
+            if (!rule || Array.isArray(rule) || typeof rule !== 'object') return true;
+            if (rule.type === 'completed_levels') {
+                return !Array.isArray(rule.levels) || rule.levels.length === 0 || rule.levels.length > 300 ||
+                    rule.levels.some((level) => typeof level !== 'string' || !level.trim() || level.length > 100) ||
+                    new Set(rule.levels.map((level) => level.trim().toLowerCase())).size !== rule.levels.length;
+            }
+            if (rule.type === 'completed_top') {
+                return !Number.isSafeInteger(rule.threshold) || rule.threshold < 1 || rule.threshold > 300 ||
+                    !Number.isSafeInteger(rule.top) || rule.top < 1 || rule.top > 300 ||
+                    rule.threshold > rule.top;
+            }
+            if (rule.type === 'completed_all_top') {
+                return !Number.isSafeInteger(rule.threshold) || rule.threshold < 1 || rule.threshold > 300;
+            }
+            return !['completed', 'verified', 'points', 'rank'].includes(rule.type) ||
+                !Number.isSafeInteger(rule.threshold) ||
+                rule.threshold < 1 ||
+                rule.threshold > (rule.type === 'rank' ? 300 : 1_000_000);
+        })) {
             return false;
         }
     }

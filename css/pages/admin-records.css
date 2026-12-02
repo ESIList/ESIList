@@ -872,6 +872,18 @@
     background: var(--color-background);
 }
 
+.admin-records-achievement-requirement-top {
+    grid-template-columns: minmax(0, 1fr) minmax(6rem, 0.45fr) minmax(6rem, 0.45fr) auto;
+}
+
+.admin-records-achievement-levels select {
+    min-height: 10rem;
+}
+
+.admin-records-achievement-levels small {
+    font-weight: 400;
+}
+
 .admin-records-achievement-actions {
     display: flex;
     flex-wrap: wrap;
@@ -948,6 +960,10 @@
 
     .admin-records-achievement-requirement {
         grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .admin-records-achievement-requirement-top {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
     }
 
     .admin-records-achievement-requirement label:first-child {

@@ -25,6 +25,7 @@ export default {
         showingGlobalGraph: true,
         err: [],
         allLevels: [],
+        totalLevelCount: 0,
         achievementData: null,
         loadError: false,
         activePlayerSection: 'main',
@@ -303,7 +304,12 @@ export default {
         },
 
         entryAchievements() {
-            return calculatePlayerAchievements(this.achievementData, this.entry, this.entry?.baseRank);
+            return calculatePlayerAchievements(
+                this.achievementData,
+                this.entry,
+                this.entry?.baseRank,
+                this.totalLevelCount,
+            );
         },
 
         pointsOverTime() {
@@ -584,7 +590,7 @@ export default {
         try {
             const achievements = await fetchAchievements();
             if (!achievements) throw new Error('Achievement data could not be loaded.');
-            const [leaderboard, err, allLevels] = await fetchLeaderboard(undefined, achievements);
+            const [leaderboard, err, allLevels, totalLevelCount] = await fetchLeaderboard(undefined, achievements);
             this.achievementData = achievements;
 
             for (const entry of leaderboard) {
@@ -594,6 +600,7 @@ export default {
             this.leaderboard = leaderboard;
             this.err = err;
             this.allLevels = allLevels;
+            this.totalLevelCount = totalLevelCount;
             const playerFromRoute = this.$route.params.playerName || this.$route.query.player;
             const matchedName = this.syncPlayerFromRoute(playerFromRoute);
             if (this.$route.query.player) {

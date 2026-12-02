@@ -7,6 +7,9 @@ const ruleDescriptions = {
     verified: 'Verify at least {threshold} levels',
     points: 'Reach {threshold} level points',
     rank: 'Reach the top {threshold} in the base leaderboard',
+    completed_levels: 'Complete selected levels: {levels}',
+    completed_top: 'Complete {threshold} levels within the top {top}',
+    completed_all_top: 'Complete all levels in the top {threshold}',
 };
 
 export default {
@@ -88,9 +91,11 @@ export default {
         ruleDescription(achievement) {
             const rules = getAchievementRules(achievement);
             if (!rules.length) return this.$t('Manual award only');
-            return rules.map((rule) =>
-                this.$t(ruleDescriptions[rule.type], { threshold: rule.threshold }),
-            ).join(` ${this.$t('and')} `);
+            return rules.map((rule) => this.$t(ruleDescriptions[rule.type], {
+                threshold: rule.threshold,
+                top: rule.top,
+                levels: (rule.levels || []).join(', '),
+            })).join(` ${this.$t('and')} `);
         },
     },
     async mounted() {

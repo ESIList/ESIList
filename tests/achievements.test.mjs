@@ -168,6 +168,57 @@ test('requires every automatic requirement before granting an achievement', () =
     );
 });
 
+test('supports selected levels and top-N completion requirements', () => {
+    const catalog = {
+        achievements: [
+            {
+                id: 'selected-levels',
+                name: 'Selected levels',
+                description: 'Complete selected levels.',
+                icon: '🏆',
+                points: 10,
+                rules: [{ type: 'completed_levels', levels: ['first level', 'SECOND LEVEL'] }],
+            },
+            {
+                id: 'top-count',
+                name: 'Top count',
+                description: 'Complete two levels in the top three.',
+                icon: '⭐',
+                points: 10,
+                rules: [{ type: 'completed_top', threshold: 2, top: 3 }],
+            },
+            {
+                id: 'all-top',
+                name: 'All top',
+                description: 'Complete all levels in the top three.',
+                icon: '💎',
+                points: 10,
+                rules: [{ type: 'completed_all_top', threshold: 3 }],
+            },
+        ],
+        awards: [],
+    };
+    const topPlayer = {
+        ...player,
+        completed: [
+            { level: 'First Level', rank: 1 },
+            { level: 'Fourth Level', rank: 4 },
+        ],
+        verified: [{ level: 'Second Level', rank: 2 }],
+    };
+
+    assert.deepEqual(
+        calculatePlayerAchievements(catalog, topPlayer, 1, 4).achievements.map(({ id }) => id),
+        ['selected-levels', 'top-count'],
+    );
+
+    topPlayer.completed.push({ level: 'Third Level', rank: 3 });
+    assert.deepEqual(
+        calculatePlayerAchievements(catalog, topPlayer, 1, 4).achievements.map(({ id }) => id),
+        ['selected-levels', 'top-count', 'all-top'],
+    );
+});
+
 test('validates definitions and unique per-player overrides', () => {
     assert.equal(validateAchievementData(data), true);
     assert.equal(validateAchievementData({
@@ -200,6 +251,28 @@ test('validates definitions and unique per-player overrides', () => {
         achievements: [{
             ...data.achievements[0],
             rules: [{ type: 'unknown', threshold: 1 }],
+        }],
+        awards: [],
+    }), false);
+    assert.equal(validateAchievementData({
+        achievements: [{
+            id: 'invalid-top-count',
+            name: 'Invalid top count',
+            description: 'Require more than the top size.',
+            icon: '🏆',
+            points: 10,
+            rules: [{ type: 'completed_top', threshold: 4, top: 3 }],
+        }],
+        awards: [],
+    }), false);
+    assert.equal(validateAchievementData({
+        achievements: [{
+            id: 'invalid-selected-levels',
+            name: 'Invalid selected levels',
+            description: 'Select levels only once.',
+            icon: '🏆',
+            points: 10,
+            rules: [{ type: 'completed_levels', levels: ['MAYHEM', 'mayhem'] }],
         }],
         awards: [],
     }), false);

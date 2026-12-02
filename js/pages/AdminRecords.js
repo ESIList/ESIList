@@ -10,6 +10,9 @@ const achievementRuleDescriptions = {
     verified: 'Verify at least {threshold} levels',
     points: 'Reach {threshold} level points',
     rank: 'Reach the top {threshold} in the base leaderboard',
+    completed_levels: 'Complete selected levels: {levels}',
+    completed_top: 'Complete {threshold} levels within the top {top}',
+    completed_all_top: 'Complete all levels in the top {threshold}',
 };
 
 function emptyLevel(name = '') {
@@ -255,17 +258,40 @@ export default {
                                             </button>
                                         </div>
                                         <p class="admin-records-hint">{{ $t('All requirements must be met. Leave empty for manual awards only.') }}</p>
-                                        <div v-for="(requirement, index) in achievementDraft.rules" :key="index" class="admin-records-achievement-requirement">
+                                        <div v-for="(requirement, index) in achievementDraft.rules" :key="index" class="admin-records-achievement-requirement" :class="{ 'admin-records-achievement-requirement-top': requirement.type === 'completed_top' }">
                                             <label>
                                                 {{ $t('Requirement {number}', { number: index + 1 }) }}
-                                                <select v-model="requirement.type" :disabled="busy">
+                                                <select v-model="requirement.type" @change="normalizeAchievementRequirement(requirement)" :disabled="busy">
                                                     <option v-for="rule in achievementRuleTypes" :key="rule.id" :value="rule.id">{{ $t(rule.label) }}</option>
                                                 </select>
                                             </label>
-                                            <label>
-                                                {{ $t('Rule threshold') }}
-                                                <input v-model.number="requirement.threshold" type="number" min="1" :max="requirement.type === 'rank' ? 300 : 1000000" step="1" required :disabled="busy">
+                                            <label v-if="requirement.type === 'completed_levels'" class="admin-records-achievement-levels">
+                                                {{ $t('Select levels') }}
+                                                <select v-model="requirement.levels" multiple size="6" required :disabled="busy">
+                                                    <option v-for="level in levelEntries.filter((entry) => !entry.unavailable)" :key="level.path" :value="level.name">
+                                                        #{{ level.rank }} — {{ level.name }}
+                                                    </option>
+                                                </select>
+                                                <small>{{ $t('Every selected level is required.') }}</small>
                                             </label>
+                                            <template v-else>
+                                                <label>
+                                                    {{ $t(requirement.type === 'completed_top' ? 'Number of levels' : requirement.type === 'completed_all_top' ? 'Top rank limit' : 'Rule threshold') }}
+                                                    <input
+                                                        v-model.number="requirement.threshold"
+                                                        type="number"
+                                                        min="1"
+                                                        :max="requirement.type === 'rank' ? 300 : requirement.type === 'completed_all_top' ? Math.min(levelEntries.length || 300, 300) : requirement.type === 'completed_top' ? requirement.top : 1000000"
+                                                        step="1"
+                                                        required
+                                                        :disabled="busy"
+                                                    >
+                                                </label>
+                                                <label v-if="requirement.type === 'completed_top'">
+                                                    {{ $t('Top rank limit') }}
+                                                    <input v-model.number="requirement.top" type="number" min="1" :max="Math.min(levelEntries.length || 300, 300)" step="1" required :disabled="busy">
+                                                </label>
+                                            </template>
                                             <button class="admin-records-button admin-records-button-danger" type="button" :aria-label="$t('Remove requirement {number}', { number: index + 1 })" @click="removeAchievementRequirement(index)" :disabled="busy">×</button>
                                         </div>
                                     </section>
@@ -737,7 +763,12 @@ export default {
         playerAchievementResults() {
             if (!this.selectedAchievementPlayer) return { achievements: [], totalPoints: 0 };
             const rank = this.selectedAchievementPlayer.baseRank;
-            return calculatePlayerAchievements(this.achievementData, this.selectedAchievementPlayer, rank);
+            return calculatePlayerAchievements(
+                this.achievementData,
+                this.selectedAchievementPlayer,
+                rank,
+                this.levelEntries.length,
+            );
         },
         selectedPlayerAchievementStatus() {
             const achievement = this.achievementData.achievements.find((item) => item.id === this.selectedAchievementId);
@@ -940,7 +971,10 @@ export default {
                 if (!response.ok) throw new Error(this.$t('Could not load achievements.'));
                 const data = await response.json();
                 if (!validateAchievementData(data)) throw new Error(this.$t('Achievement data is invalid.'));
-                const leaderboardResult = await fetchLeaderboard(undefined, data);
+                const leaderboardResult = await fetchLeaderboard(
+                    this.levelEntries.map((level) => [level.unavailable ? null : level, level.unavailable ? level.path : null]),
+                    data,
+                );
                 this.achievementData = data;
                 this.achievementDataLoaded = true;
                 this.achievementPlayers = leaderboardResult[0];
@@ -992,14 +1026,38 @@ export default {
                     !icon || icon.length > 16 || !Number.isSafeInteger(points) || points < 0 || points > 100_000) {
                     throw new Error(this.$t('Complete the achievement fields with valid values.'));
                 }
-                const rules = this.achievementDraft.rules.map((requirement) => ({
-                    type: requirement.type,
-                    threshold: Number(requirement.threshold),
-                }));
+                const rules = this.achievementDraft.rules.map((requirement) => {
+                    if (requirement.type === 'completed_levels') {
+                        return { type: requirement.type, levels: [...requirement.levels] };
+                    }
+                    if (requirement.type === 'completed_top') {
+                        return {
+                            type: requirement.type,
+                            threshold: Number(requirement.threshold),
+                            top: Number(requirement.top),
+                        };
+                    }
+                    return { type: requirement.type, threshold: Number(requirement.threshold) };
+                });
                 for (const rule of rules) {
-                    if (!this.achievementRuleTypes.some(({ id: type }) => type === rule.type) ||
-                        !Number.isSafeInteger(rule.threshold) || rule.threshold < 1 ||
-                        rule.threshold > (rule.type === 'rank' ? 300 : 1_000_000)) {
+                    const validRuleType = this.achievementRuleTypes.some(({ id: type }) => type === rule.type);
+                    const validThreshold = Number.isSafeInteger(rule.threshold) && rule.threshold >= 1 &&
+                        rule.threshold <= (rule.type === 'rank' || rule.type === 'completed_all_top'
+                            ? 300
+                            : rule.type === 'completed_top'
+                                ? rule.top
+                                : 1_000_000);
+                    const validTop = rule.type !== 'completed_top' ||
+                        (Number.isSafeInteger(rule.top) && rule.top >= 1 && rule.top <= 300);
+                    const validLevels = rule.type !== 'completed_levels' ||
+                        (Array.isArray(rule.levels) && rule.levels.length > 0 &&
+                            rule.levels.every((level) => this.levelEntries.some((entry) =>
+                                !entry.unavailable &&
+                                normalizeAchievementPlayer(entry.name) === normalizeAchievementPlayer(level),
+                            )));
+                    if (!validRuleType ||
+                        (rule.type !== 'completed_levels' && !validThreshold) ||
+                        !validTop || !validLevels) {
                         throw new Error(this.$t('Complete the achievement fields with valid values.'));
                     }
                 }
@@ -1029,8 +1087,8 @@ export default {
                 icon: achievement.icon,
                 points: String(achievement.points),
                 rules: getAchievementRules(achievement).map((rule) => ({
-                    type: rule.type,
-                    threshold: rule.threshold,
+                    ...rule,
+                    ...(Array.isArray(rule.levels) ? { levels: [...rule.levels] } : {}),
                 })),
             };
             this.error = '';
@@ -1044,7 +1102,24 @@ export default {
             this.achievementDraft.rules.push({
                 type: this.achievementRuleTypes[0].id,
                 threshold: 1,
+                top: 10,
+                levels: [],
             });
+        },
+        normalizeAchievementRequirement(requirement) {
+            if (requirement.type === 'completed_levels') {
+                requirement.levels = Array.isArray(requirement.levels) ? requirement.levels : [];
+                delete requirement.threshold;
+                delete requirement.top;
+            } else if (requirement.type === 'completed_top') {
+                requirement.threshold = Number(requirement.threshold) || 1;
+                requirement.top = Number(requirement.top) || 10;
+                delete requirement.levels;
+            } else {
+                requirement.threshold = Number(requirement.threshold) || 1;
+                delete requirement.top;
+                delete requirement.levels;
+            }
         },
         removeAchievementRequirement(index) {
             this.achievementDraft.rules.splice(index, 1);
@@ -1052,11 +1127,14 @@ export default {
         achievementRequirementsDescription(achievement) {
             const rules = getAchievementRules(achievement);
             if (!rules.length) return this.$t('Manual award only');
-            return rules.map((rule) =>
-                this.$t(achievementRuleDescriptions[rule.type] || 'Automatic', {
+            return rules.map((rule) => {
+                const values = {
                     threshold: rule.threshold,
-                }),
-            ).join(` ${this.$t('and')} `);
+                    top: rule.top,
+                    levels: (rule.levels || []).join(', '),
+                };
+                return this.$t(achievementRuleDescriptions[rule.type] || 'Automatic', values);
+            }).join(` ${this.$t('and')} `);
         },
         async deleteAchievement(achievement) {
             if (!window.confirm(this.$t('Delete achievement {name}? Existing awards for it will also be removed.', {

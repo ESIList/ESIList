@@ -3,6 +3,9 @@ export const achievementRuleTypes = [
     { id: 'verified', label: 'Verified levels' },
     { id: 'points', label: 'Level points (before achievements)' },
     { id: 'rank', label: 'Base leaderboard rank (top N)' },
+    { id: 'completed_levels', label: 'Complete selected levels' },
+    { id: 'completed_top', label: 'Complete a number of levels in the top N' },
+    { id: 'completed_all_top', label: 'Complete all levels in the top N' },
 ];
 
 export function getAchievementRules(achievement) {
@@ -14,22 +17,44 @@ export function normalizeAchievementPlayer(name) {
     return String(name || '').trim().toLowerCase();
 }
 
-function meetsAchievementRule(rule, completedCount, verifiedCount, leaderboardPoints, rank) {
+function meetsAchievementRule(rule, completedEvents, completedCount, verifiedCount, leaderboardPoints, rank, totalLevels) {
     if (rule.type === 'completed') return completedCount >= rule.threshold;
     if (rule.type === 'verified') return verifiedCount >= rule.threshold;
     if (rule.type === 'points') return leaderboardPoints >= rule.threshold;
     if (rule.type === 'rank') return rank > 0 && rank <= rule.threshold;
+    if (rule.type === 'completed_levels') {
+        const completedNames = new Set(completedEvents.map((event) => normalizeAchievementPlayer(event.level)));
+        return rule.levels.every((level) => completedNames.has(normalizeAchievementPlayer(level)));
+    }
+    if (rule.type === 'completed_top') {
+        const completedInTop = completedEvents.filter((event) => {
+            const eventRank = Number(event.rank);
+            return Number.isInteger(eventRank) && eventRank >= 1 && eventRank <= rule.top;
+        }).length;
+        return completedInTop >= rule.threshold;
+    }
+    if (rule.type === 'completed_all_top') {
+        const requiredCount = Math.min(rule.threshold, totalLevels);
+        const completedInTop = completedEvents.filter((event) => {
+            const eventRank = Number(event.rank);
+            return Number.isInteger(eventRank) && eventRank >= 1 && eventRank <= rule.threshold;
+        }).length;
+        return requiredCount > 0 && completedInTop >= requiredCount;
+    }
     return false;
 }
 
-export function calculatePlayerAchievements(data, player, rank) {
+export function calculatePlayerAchievements(data, player, rank, totalLevels = 0) {
     if (!data || !Array.isArray(data.achievements) || !Array.isArray(data.awards) || !player) {
         return { achievements: [], totalPoints: 0 };
     }
 
     const playerKey = normalizeAchievementPlayer(player.user);
-    const completedCount = (Array.isArray(player.completed) ? player.completed.length : 0) +
-        (Array.isArray(player.verified) ? player.verified.length : 0);
+    const completedEvents = [
+        ...(Array.isArray(player.completed) ? player.completed : []),
+        ...(Array.isArray(player.verified) ? player.verified : []),
+    ];
+    const completedCount = completedEvents.length;
     const verifiedCount = Array.isArray(player.verified) ? player.verified.length : 0;
     const rawLeaderboardPoints = Number(player.levelPoints ?? player.total);
     const leaderboardPoints = Number.isFinite(rawLeaderboardPoints) ? rawLeaderboardPoints : 0;
@@ -41,7 +66,7 @@ export function calculatePlayerAchievements(data, player, rank) {
         const rules = getAchievementRules(achievement);
         const automatic = rules.length > 0 &&
             rules.every((rule) =>
-                meetsAchievementRule(rule, completedCount, verifiedCount, leaderboardPoints, rank),
+                meetsAchievementRule(rule, completedEvents, completedCount, verifiedCount, leaderboardPoints, rank, totalLevels),
             );
         const earned = override ? override.granted : automatic;
         return earned ? [{ ...achievement, source: override ? 'admin' : 'automatic' }] : [];
@@ -53,7 +78,7 @@ export function calculatePlayerAchievements(data, player, rank) {
     };
 }
 
-export function applyAchievementPoints(players, data) {
+export function applyAchievementPoints(players, data, totalLevels = 0) {
     if (!validateAchievementData(data)) {
         throw new TypeError('Invalid achievement data.');
     }
@@ -61,7 +86,7 @@ export function applyAchievementPoints(players, data) {
     return players
         .map((player, index) => {
             const levelPoints = player.total;
-            const result = calculatePlayerAchievements(data, player, index + 1);
+            const result = calculatePlayerAchievements(data, player, index + 1, totalLevels);
             return {
                 ...player,
                 baseRank: index + 1,
@@ -103,13 +128,26 @@ export function validateAchievementData(data) {
         if (hasRules === hasLegacyRule) return false;
 
         const rules = hasRules ? achievement.rules : achievement.rule === null ? [] : [achievement.rule];
-        if (!Array.isArray(rules) || rules.some((rule) =>
-            !rule || Array.isArray(rule) || typeof rule !== 'object' ||
-            !['completed', 'verified', 'points', 'rank'].includes(rule.type) ||
-            !Number.isSafeInteger(rule.threshold) ||
-            rule.threshold < 1 ||
-            rule.threshold > (rule.type === 'rank' ? 300 : 1_000_000),
-        )) {
+        if (!Array.isArray(rules) || rules.some((rule) => {
+            if (!rule || Array.isArray(rule) || typeof rule !== 'object') return true;
+            if (rule.type === 'completed_levels') {
+                return !Array.isArray(rule.levels) || rule.levels.length === 0 || rule.levels.length > 300 ||
+                    rule.levels.some((level) => typeof level !== 'string' || !level.trim() || level.length > 100) ||
+                    new Set(rule.levels.map(normalizeAchievementPlayer)).size !== rule.levels.length;
+            }
+            if (rule.type === 'completed_top') {
+                return !Number.isSafeInteger(rule.threshold) || rule.threshold < 1 || rule.threshold > 300 ||
+                    !Number.isSafeInteger(rule.top) || rule.top < 1 || rule.top > 300 ||
+                    rule.threshold > rule.top;
+            }
+            if (rule.type === 'completed_all_top') {
+                return !Number.isSafeInteger(rule.threshold) || rule.threshold < 1 || rule.threshold > 300;
+            }
+            return !['completed', 'verified', 'points', 'rank'].includes(rule.type) ||
+                !Number.isSafeInteger(rule.threshold) ||
+                rule.threshold < 1 ||
+                rule.threshold > (rule.type === 'rank' ? 300 : 1_000_000);
+        })) {
             return false;
         }
     }

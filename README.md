@@ -83,7 +83,10 @@ grants, revocations, or restored automatic eligibility in `data/_achievements.js
 Automatic rules can use completed levels (including verified levels), verified
 level count, base leaderboard points, or a top-N base leaderboard rank.
 An achievement can combine multiple automatic requirements, and all of them
-must be met. Existing achievements with a single rule remain supported.
+must be met. Rules can also require specific levels, a number of completions
+within the current top N, or every level within that top N. Verified levels
+count as completed for these requirements. Existing achievements with a single
+rule remain supported.
 Achievement points are added to level points for the public leaderboard order
 and total, while their subtotal remains visible separately on player profiles.
 Automatic point and rank rules use the base leaderboard before achievement
