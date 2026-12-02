@@ -1,3 +1,4 @@
+import { getAchievementRules } from '../achievements.mjs';
 import { fetchAchievements } from '../content.js';
 import Spinner from '../components/Spinner.js';
 
@@ -85,9 +86,11 @@ export default {
     },
     methods: {
         ruleDescription(achievement) {
-            if (!achievement.rule) return this.$t('Manual award only');
-            const message = ruleDescriptions[achievement.rule.type];
-            return this.$t(message, { threshold: achievement.rule.threshold });
+            const rules = getAchievementRules(achievement);
+            if (!rules.length) return this.$t('Manual award only');
+            return rules.map((rule) =>
+                this.$t(ruleDescriptions[rule.type], { threshold: rule.threshold }),
+            ).join(` ${this.$t('and')} `);
         },
     },
     async mounted() {

@@ -143,8 +143,47 @@ test('supports automatic rules for verified-level counts and leaderboard points'
     assert.equal(result.totalPoints, 20);
 });
 
+test('requires every automatic requirement before granting an achievement', () => {
+    const catalog = {
+        achievements: [{
+            id: 'multi-requirement',
+            name: 'Multi requirement',
+            description: 'Complete levels and verify one.',
+            icon: '🏆',
+            points: 10,
+            rules: [
+                { type: 'completed', threshold: 3 },
+                { type: 'verified', threshold: 2 },
+            ],
+        }],
+        awards: [],
+    };
+
+    assert.deepEqual(calculatePlayerAchievements(catalog, player, 1).achievements, []);
+
+    catalog.achievements[0].rules[1].threshold = 1;
+    assert.deepEqual(
+        calculatePlayerAchievements(catalog, player, 1).achievements.map(({ id }) => id),
+        ['multi-requirement'],
+    );
+});
+
 test('validates definitions and unique per-player overrides', () => {
     assert.equal(validateAchievementData(data), true);
+    assert.equal(validateAchievementData({
+        achievements: [{
+            id: 'multi-requirement',
+            name: 'Multi requirement',
+            description: 'Meet all requirements.',
+            icon: '🏆',
+            points: 10,
+            rules: [
+                { type: 'completed', threshold: 3 },
+                { type: 'verified', threshold: 1 },
+            ],
+        }],
+        awards: [],
+    }), true);
     assert.equal(validateAchievementData({
         ...data,
         awards: [...data.awards, { player: 'alice', achievementId: 'staff-choice', granted: false }],
@@ -156,5 +195,12 @@ test('validates definitions and unique per-player overrides', () => {
                 ? { ...achievement, rule: { type: 'rank', threshold: 301 } }
                 : achievement,
         ),
+    }), false);
+    assert.equal(validateAchievementData({
+        achievements: [{
+            ...data.achievements[0],
+            rules: [{ type: 'unknown', threshold: 1 }],
+        }],
+        awards: [],
     }), false);
 });

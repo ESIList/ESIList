@@ -852,6 +852,26 @@
     gap: 0.7rem;
 }
 
+.admin-records-achievement-requirements {
+    display: grid;
+    gap: 0.6rem;
+}
+
+.admin-records-achievement-requirements h3 {
+    font-size: 1rem;
+}
+
+.admin-records-achievement-requirement {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(7rem, 0.55fr) auto;
+    align-items: end;
+    gap: 0.6rem;
+    padding: 0.65rem;
+    border: 1px solid var(--color-background-hover);
+    border-radius: 0.5rem;
+    background: var(--color-background);
+}
+
 .admin-records-achievement-actions {
     display: flex;
     flex-wrap: wrap;
@@ -924,5 +944,13 @@
 
     .admin-records-achievement-inline-fields {
         grid-template-columns: 1fr;
+    }
+
+    .admin-records-achievement-requirement {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .admin-records-achievement-requirement label:first-child {
+        grid-column: 1 / -1;
     }
 }

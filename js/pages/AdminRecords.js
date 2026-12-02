@@ -1,10 +1,16 @@
 import { recordsApiUrl } from '../admin/config.js';
 import filterRegistry, { normalizeFilterId } from '../components/List/Filters.js';
 import { fetchLeaderboard, fetchList, fetchRuns } from '../content.js';
-import { validateAchievementData, normalizeAchievementPlayer, calculatePlayerAchievements, achievementRuleTypes } from '../achievements.mjs';
+import { validateAchievementData, normalizeAchievementPlayer, calculatePlayerAchievements, achievementRuleTypes, getAchievementRules } from '../achievements.mjs';
 import { store } from '../main.js';
 
 const levelNamePattern = /^[A-Za-z0-9][A-Za-z0-9 _'-]{0,99}$/;
+const achievementRuleDescriptions = {
+    completed: 'Complete at least {threshold} levels',
+    verified: 'Verify at least {threshold} levels',
+    points: 'Reach {threshold} level points',
+    rank: 'Reach the top {threshold} in the base leaderboard',
+};
 
 function emptyLevel(name = '') {
     return {
@@ -67,8 +73,7 @@ function emptyAchievement() {
         description: '',
         icon: '🏆',
         points: '10',
-        ruleType: '',
-        ruleThreshold: '1',
+        rules: [],
     };
 }
 
@@ -242,17 +247,28 @@ export default {
                                             <input v-model.number="achievementDraft.points" type="number" min="0" max="100000" step="1" required :disabled="busy">
                                         </label>
                                     </div>
-                                    <label>
-                                        {{ $t('Award rule') }}
-                                        <select v-model="achievementDraft.ruleType" :disabled="busy">
-                                            <option value="">{{ $t('Manual award only') }}</option>
-                                            <option v-for="rule in achievementRuleTypes" :key="rule.id" :value="rule.id">{{ $t(rule.label) }}</option>
-                                        </select>
-                                    </label>
-                                    <label v-if="achievementDraft.ruleType">
-                                        {{ $t('Rule threshold') }}
-                                        <input v-model.number="achievementDraft.ruleThreshold" type="number" min="1" :max="achievementDraft.ruleType === 'rank' ? 300 : 1000000" step="1" required :disabled="busy">
-                                    </label>
+                                    <section class="admin-records-achievement-requirements">
+                                        <div class="admin-records-section-heading">
+                                            <h3>{{ $t('Achievement requirements') }}</h3>
+                                            <button class="admin-records-button admin-records-button-secondary" type="button" @click="addAchievementRequirement" :disabled="busy">
+                                                {{ $t('Add requirement') }}
+                                            </button>
+                                        </div>
+                                        <p class="admin-records-hint">{{ $t('All requirements must be met. Leave empty for manual awards only.') }}</p>
+                                        <div v-for="(requirement, index) in achievementDraft.rules" :key="index" class="admin-records-achievement-requirement">
+                                            <label>
+                                                {{ $t('Requirement {number}', { number: index + 1 }) }}
+                                                <select v-model="requirement.type" :disabled="busy">
+                                                    <option v-for="rule in achievementRuleTypes" :key="rule.id" :value="rule.id">{{ $t(rule.label) }}</option>
+                                                </select>
+                                            </label>
+                                            <label>
+                                                {{ $t('Rule threshold') }}
+                                                <input v-model.number="requirement.threshold" type="number" min="1" :max="requirement.type === 'rank' ? 300 : 1000000" step="1" required :disabled="busy">
+                                            </label>
+                                            <button class="admin-records-button admin-records-button-danger" type="button" :aria-label="$t('Remove requirement {number}', { number: index + 1 })" @click="removeAchievementRequirement(index)" :disabled="busy">×</button>
+                                        </div>
+                                    </section>
                                     <div class="admin-records-achievement-actions">
                                         <button class="admin-records-button" type="submit" :disabled="busy">{{ $t(achievementEditingId ? 'Save achievement' : 'Create achievement') }}</button>
                                         <button v-if="achievementEditingId" class="admin-records-button admin-records-button-secondary" type="button" @click="cancelAchievementEdit" :disabled="busy">{{ $t('Cancel') }}</button>
@@ -266,7 +282,7 @@ export default {
                                         <div>
                                             <strong>{{ achievement.icon }} {{ achievement.name }}</strong>
                                             <p>{{ achievement.description }}</p>
-                                            <small>{{ achievement.id }} · {{ achievement.points }} {{ $t('Achievement points') }} · {{ achievement.rule ? $t(achievementRuleTypes.find(rule => rule.id === achievement.rule.type)?.label || 'Automatic') : $t('Manual award only') }}</small>
+                                            <small>{{ achievement.id }} · {{ achievement.points }} {{ $t('Achievement points') }} · {{ achievementRequirementsDescription(achievement) }}</small>
                                         </div>
                                         <div class="admin-records-achievement-actions">
                                             <button class="admin-records-button admin-records-button-secondary" type="button" @click="editAchievement(achievement)" :disabled="busy">{{ $t('Edit') }}</button>
@@ -733,7 +749,9 @@ export default {
             const earned = this.playerAchievementResults.achievements.some((item) => item.id === achievement.id);
             if (override) return override.granted ? this.$t('Granted by an admin.') : this.$t('Revoked by an admin.');
             if (earned) return this.$t('Earned automatically.');
-            return achievement.rule ? this.$t('Not earned yet.') : this.$t('Not granted.');
+            return getAchievementRules(achievement).length
+                ? this.$t('Not earned yet.')
+                : this.$t('Not granted.');
         },
     },
     async mounted() {
@@ -962,7 +980,6 @@ export default {
                 const description = this.achievementDraft.description.trim();
                 const icon = this.achievementDraft.icon.trim();
                 const points = Number(this.achievementDraft.points);
-                const threshold = Number(this.achievementDraft.ruleThreshold);
                 if (!/^[a-z0-9][a-z0-9-]{0,59}$/.test(id)) {
                     throw new Error(this.$t('Use a lowercase achievement ID with letters, numbers, or hyphens.'));
                 }
@@ -975,10 +992,18 @@ export default {
                     !icon || icon.length > 16 || !Number.isSafeInteger(points) || points < 0 || points > 100_000) {
                     throw new Error(this.$t('Complete the achievement fields with valid values.'));
                 }
-                const rule = this.achievementDraft.ruleType
-                    ? { type: this.achievementDraft.ruleType, threshold }
-                    : null;
-                const achievement = { id, name, description, icon, points, rule };
+                const rules = this.achievementDraft.rules.map((requirement) => ({
+                    type: requirement.type,
+                    threshold: Number(requirement.threshold),
+                }));
+                for (const rule of rules) {
+                    if (!this.achievementRuleTypes.some(({ id: type }) => type === rule.type) ||
+                        !Number.isSafeInteger(rule.threshold) || rule.threshold < 1 ||
+                        rule.threshold > (rule.type === 'rank' ? 300 : 1_000_000)) {
+                        throw new Error(this.$t('Complete the achievement fields with valid values.'));
+                    }
+                }
+                const achievement = { id, name, description, icon, points, rules };
                 const previous = this.achievementEditingId;
                 const achievements = previous
                     ? this.achievementData.achievements.map((item) => item.id === previous ? achievement : item)
@@ -1003,8 +1028,10 @@ export default {
                 description: achievement.description,
                 icon: achievement.icon,
                 points: String(achievement.points),
-                ruleType: achievement.rule?.type || '',
-                ruleThreshold: String(achievement.rule?.threshold || 1),
+                rules: getAchievementRules(achievement).map((rule) => ({
+                    type: rule.type,
+                    threshold: rule.threshold,
+                })),
             };
             this.error = '';
             this.success = '';
@@ -1012,6 +1039,24 @@ export default {
         cancelAchievementEdit() {
             this.achievementEditingId = '';
             this.achievementDraft = emptyAchievement();
+        },
+        addAchievementRequirement() {
+            this.achievementDraft.rules.push({
+                type: this.achievementRuleTypes[0].id,
+                threshold: 1,
+            });
+        },
+        removeAchievementRequirement(index) {
+            this.achievementDraft.rules.splice(index, 1);
+        },
+        achievementRequirementsDescription(achievement) {
+            const rules = getAchievementRules(achievement);
+            if (!rules.length) return this.$t('Manual award only');
+            return rules.map((rule) =>
+                this.$t(achievementRuleDescriptions[rule.type] || 'Automatic', {
+                    threshold: rule.threshold,
+                }),
+            ).join(` ${this.$t('and')} `);
         },
         async deleteAchievement(achievement) {
             if (!window.confirm(this.$t('Delete achievement {name}? Existing awards for it will also be removed.', {

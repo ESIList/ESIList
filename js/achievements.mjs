@@ -5,8 +5,21 @@ export const achievementRuleTypes = [
     { id: 'rank', label: 'Base leaderboard rank (top N)' },
 ];
 
+export function getAchievementRules(achievement) {
+    if (Array.isArray(achievement?.rules)) return achievement.rules;
+    return achievement?.rule ? [achievement.rule] : [];
+}
+
 export function normalizeAchievementPlayer(name) {
     return String(name || '').trim().toLowerCase();
+}
+
+function meetsAchievementRule(rule, completedCount, verifiedCount, leaderboardPoints, rank) {
+    if (rule.type === 'completed') return completedCount >= rule.threshold;
+    if (rule.type === 'verified') return verifiedCount >= rule.threshold;
+    if (rule.type === 'points') return leaderboardPoints >= rule.threshold;
+    if (rule.type === 'rank') return rank > 0 && rank <= rule.threshold;
+    return false;
 }
 
 export function calculatePlayerAchievements(data, player, rank) {
@@ -25,13 +38,11 @@ export function calculatePlayerAchievements(data, player, rank) {
             normalizeAchievementPlayer(award.player) === playerKey &&
             award.achievementId === achievement.id,
         );
-        const rule = achievement.rule;
-        const automatic = !rule ? false
-            : rule.type === 'completed' ? completedCount >= rule.threshold
-                : rule.type === 'verified' ? verifiedCount >= rule.threshold
-                    : rule.type === 'points' ? leaderboardPoints >= rule.threshold
-                        : rule.type === 'rank' ? rank > 0 && rank <= rule.threshold
-                            : false;
+        const rules = getAchievementRules(achievement);
+        const automatic = rules.length > 0 &&
+            rules.every((rule) =>
+                meetsAchievementRule(rule, completedCount, verifiedCount, leaderboardPoints, rank),
+            );
         const earned = override ? override.granted : automatic;
         return earned ? [{ ...achievement, source: override ? 'admin' : 'automatic' }] : [];
     });
@@ -87,14 +98,19 @@ export function validateAchievementData(data) {
         }
         ids.add(achievement.id);
 
-        if (achievement.rule !== null) {
-            if (!achievement.rule || Array.isArray(achievement.rule) || typeof achievement.rule !== 'object' ||
-                !['completed', 'verified', 'points', 'rank'].includes(achievement.rule.type) ||
-                !Number.isSafeInteger(achievement.rule.threshold) ||
-                achievement.rule.threshold < 1 ||
-                achievement.rule.threshold > (achievement.rule.type === 'rank' ? 300 : 1_000_000)) {
-                return false;
-            }
+        const hasRules = Object.prototype.hasOwnProperty.call(achievement, 'rules');
+        const hasLegacyRule = Object.prototype.hasOwnProperty.call(achievement, 'rule');
+        if (hasRules === hasLegacyRule) return false;
+
+        const rules = hasRules ? achievement.rules : achievement.rule === null ? [] : [achievement.rule];
+        if (!Array.isArray(rules) || rules.some((rule) =>
+            !rule || Array.isArray(rule) || typeof rule !== 'object' ||
+            !['completed', 'verified', 'points', 'rank'].includes(rule.type) ||
+            !Number.isSafeInteger(rule.threshold) ||
+            rule.threshold < 1 ||
+            rule.threshold > (rule.type === 'rank' ? 300 : 1_000_000),
+        )) {
+            return false;
         }
     }
 

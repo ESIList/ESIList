@@ -82,6 +82,8 @@ manages the public catalog, point values, automatic thresholds, and per-player
 grants, revocations, or restored automatic eligibility in `data/_achievements.json`.
 Automatic rules can use completed levels (including verified levels), verified
 level count, base leaderboard points, or a top-N base leaderboard rank.
+An achievement can combine multiple automatic requirements, and all of them
+must be met. Existing achievements with a single rule remain supported.
 Achievement points are added to level points for the public leaderboard order
 and total, while their subtotal remains visible separately on player profiles.
 Automatic point and rank rules use the base leaderboard before achievement

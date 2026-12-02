@@ -32,14 +32,19 @@ function isValidAchievementData(value) {
         }
         ids.add(achievement.id);
 
-        if (achievement.rule !== null) {
-            if (!achievement.rule || Array.isArray(achievement.rule) || typeof achievement.rule !== 'object' ||
-                !['completed', 'verified', 'points', 'rank'].includes(achievement.rule.type) ||
-                !Number.isSafeInteger(achievement.rule.threshold) ||
-                achievement.rule.threshold < 1 ||
-                achievement.rule.threshold > (achievement.rule.type === 'rank' ? 300 : 1_000_000)) {
-                return false;
-            }
+        const hasRules = Object.prototype.hasOwnProperty.call(achievement, 'rules');
+        const hasLegacyRule = Object.prototype.hasOwnProperty.call(achievement, 'rule');
+        if (hasRules === hasLegacyRule) return false;
+
+        const rules = hasRules ? achievement.rules : achievement.rule === null ? [] : [achievement.rule];
+        if (!Array.isArray(rules) || rules.some((rule) =>
+            !rule || Array.isArray(rule) || typeof rule !== 'object' ||
+            !['completed', 'verified', 'points', 'rank'].includes(rule.type) ||
+            !Number.isSafeInteger(rule.threshold) ||
+            rule.threshold < 1 ||
+            rule.threshold > (rule.type === 'rank' ? 300 : 1_000_000),
+        )) {
+            return false;
         }
     }
 
