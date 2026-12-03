@@ -7103,6 +7103,688 @@
           }
         }
       }
+    },
+    {
+      "date": "2026-12-03",
+      "players": {
+        "cauri": {
+          "total": 5969.264,
+          "levelPoints": 5919.264,
+          "achievementPoints": 50,
+          "levelCount": 67,
+          "levels": {
+            "NOMAD": {
+              "points": 250,
+              "type": "verified"
+            },
+            "MAYHEM": {
+              "points": 239.667,
+              "type": "verified"
+            },
+            "TARTARUS": {
+              "points": 229.904,
+              "type": "verified"
+            },
+            "ORDINARY": {
+              "points": 220.703,
+              "type": "verified"
+            },
+            "VERDANT LANDSCAPE": {
+              "points": 212.054,
+              "type": "verified"
+            },
+            "BPATA MPAKA": {
+              "points": 203.948,
+              "type": "verified"
+            },
+            "IN THIS": {
+              "points": 196.373,
+              "type": "verified"
+            },
+            "LEVIGO": {
+              "points": 189.317,
+              "type": "verified"
+            },
+            "ZODIAC": {
+              "points": 182.766,
+              "type": "verified"
+            },
+            "RUST": {
+              "points": 176.707,
+              "type": "verified"
+            },
+            "NHELV": {
+              "points": 171.092,
+              "type": "verified"
+            },
+            "SHARDSCAPES": {
+              "points": 165.814,
+              "type": "verified"
+            },
+            "SPECTRUM CYCLONE": {
+              "points": 160.838,
+              "type": "verified"
+            },
+            "CONGREGATION": {
+              "points": 156.137,
+              "type": "verified"
+            },
+            "YATAGARASU": {
+              "points": 151.686,
+              "type": "verified"
+            },
+            "LUMINA": {
+              "points": 147.46,
+              "type": "verified"
+            },
+            "XO": {
+              "points": 143.439,
+              "type": "verified"
+            },
+            "SONIC WAVE": {
+              "points": 139.602,
+              "type": "verified"
+            },
+            "SONIC WAVE REBIRTH": {
+              "points": 135.932,
+              "type": "verified"
+            },
+            "SUNSET SANDSTORM": {
+              "points": 132.412,
+              "type": "verified"
+            },
+            "KILLBOT": {
+              "points": 122.604,
+              "type": "verified"
+            },
+            "BLACK BLIZZARD": {
+              "points": 119.542,
+              "type": "verified"
+            },
+            "DELTA INTERFACE": {
+              "points": 116.565,
+              "type": "verified"
+            },
+            "ARTIFICIAL ASCENT": {
+              "points": 113.664,
+              "type": "verified"
+            },
+            "STATIC IGNITION": {
+              "points": 110.849,
+              "type": "verified"
+            },
+            "AUDITORY BREAKER": {
+              "points": 85.526,
+              "type": "verified"
+            },
+            "BLOODBATH": {
+              "points": 80.272,
+              "type": "verified"
+            },
+            "BETRAYAL OF FATE": {
+              "points": 74.095,
+              "type": "verified"
+            },
+            "SNOWFALL STORM": {
+              "points": 72.668,
+              "type": "verified"
+            },
+            "OVERTIME": {
+              "points": 71.285,
+              "type": "verified"
+            },
+            "AFTERMATH": {
+              "points": 63.831,
+              "type": "verified"
+            },
+            "IDOLS": {
+              "points": 62.718,
+              "type": "verified"
+            },
+            "MAYBE POSSIBLY THING": {
+              "points": 59.58,
+              "type": "verified"
+            },
+            "GLIDE": {
+              "points": 57.645,
+              "type": "verified"
+            },
+            "THE ULTIMATE PHASE": {
+              "points": 55.826,
+              "type": "verified"
+            },
+            "BROKEN SIGNAL": {
+              "points": 50.081,
+              "type": "verified"
+            },
+            "DISMAL DUSTSTORM": {
+              "points": 49.453,
+              "type": "verified"
+            },
+            "BREAKOUT": {
+              "points": 48.176,
+              "type": "verified"
+            },
+            "REANIMATE": {
+              "points": 47.515,
+              "type": "verified"
+            },
+            "TROLLMACHINE": {
+              "points": 46.831,
+              "type": "verified"
+            },
+            "I NEVER DREAM": {
+              "points": 46.119,
+              "type": "verified"
+            },
+            "VOIDED": {
+              "points": 45.375,
+              "type": "verified"
+            },
+            "THE FLAWLESS": {
+              "points": 44.592,
+              "type": "verified"
+            },
+            "ALLEGIANCE": {
+              "points": 43.749,
+              "type": "verified"
+            },
+            "HYPERSONIC": {
+              "points": 42.844,
+              "type": "verified"
+            },
+            "HYDRATIC": {
+              "points": 41.891,
+              "type": "verified"
+            },
+            "MELTDOWN": {
+              "points": 40.904,
+              "type": "verified"
+            },
+            "HELIOS": {
+              "points": 39.895,
+              "type": "verified"
+            },
+            "ROBOTCHIEF EXPOSAL": {
+              "points": 38.877,
+              "type": "verified"
+            },
+            "MAKE IT DROP": {
+              "points": 36.854,
+              "type": "verified"
+            },
+            "PROTEUS": {
+              "points": 35.868,
+              "type": "verified"
+            },
+            "JRJRJR": {
+              "points": 34.911,
+              "type": "verified"
+            },
+            "FINKOR": {
+              "points": 33.989,
+              "type": "verified"
+            },
+            "DARK ODYSSEY": {
+              "points": 31.493,
+              "type": "verified"
+            },
+            "FORBIDDEN ISLE": {
+              "points": 27.903,
+              "type": "verified"
+            },
+            "VERISIMILITUDE": {
+              "points": 24.46,
+              "type": "verified"
+            },
+            "PHANTASMAGORIA": {
+              "points": 23.766,
+              "type": "verified"
+            },
+            "COSMIC WAR": {
+              "points": 23.051,
+              "type": "verified"
+            },
+            "CATACLYSM": {
+              "points": 22.317,
+              "type": "verified"
+            },
+            "TANTRUM": {
+              "points": 21.568,
+              "type": "verified"
+            },
+            "MISTY MOUNTAINS": {
+              "points": 20.04,
+              "type": "verified"
+            },
+            "BRIMTANIC PARADISE": {
+              "points": 19.268,
+              "type": "verified"
+            },
+            "AZURITE": {
+              "points": 18.495,
+              "type": "verified"
+            },
+            "NIWA": {
+              "points": 13.269,
+              "type": "verified"
+            },
+            "ACU": {
+              "points": 12.576,
+              "type": "verified"
+            },
+            "PRECIPITANCE": {
+              "points": 10.613,
+              "type": "verified"
+            },
+            "GLISTEN": {
+              "points": 10,
+              "type": "verified"
+            }
+          }
+        },
+        "itzniw": {
+          "total": 2844.018,
+          "levelPoints": 2794.018,
+          "achievementPoints": 50,
+          "levelCount": 53,
+          "levels": {
+            "FIREPOWER": {
+              "points": 129.026,
+              "type": "verified"
+            },
+            "APOLLO 11": {
+              "points": 125.761,
+              "type": "verified"
+            },
+            "ANOXYSM": {
+              "points": 105.488,
+              "type": "verified"
+            },
+            "COOLIE MAZIE PALOOZI": {
+              "points": 100.475,
+              "type": "verified"
+            },
+            "BOOGIE": {
+              "points": 98.096,
+              "type": "verified"
+            },
+            "CARCANO": {
+              "points": 95.8,
+              "type": "verified"
+            },
+            "ASMODEUS": {
+              "points": 91.454,
+              "type": "verified"
+            },
+            "MOMENT": {
+              "points": 89.401,
+              "type": "verified"
+            },
+            "GRAVITY": {
+              "points": 87.425,
+              "type": "verified"
+            },
+            "TURBULENT VALLEY": {
+              "points": 83.702,
+              "type": "verified"
+            },
+            "PRISMATIC HAZE": {
+              "points": 81.951,
+              "type": "verified"
+            },
+            "PROTOFLICKER": {
+              "points": 78.655,
+              "type": "verified"
+            },
+            "CALLISTO": {
+              "points": 77.087,
+              "type": "verified"
+            },
+            "EMPYREAN": {
+              "points": 69.944,
+              "type": "verified"
+            },
+            "VERMILION": {
+              "points": 68.644,
+              "type": "verified"
+            },
+            "EVIL INSIDE": {
+              "points": 67.384,
+              "type": "verified"
+            },
+            "GALAXY GAS": {
+              "points": 66.163,
+              "type": "verified"
+            },
+            "CHOPSTEP": {
+              "points": 64.979,
+              "type": "verified"
+            },
+            "TORSION": {
+              "points": 61.639,
+              "type": "verified"
+            },
+            "STARBREAKER": {
+              "points": 60.594,
+              "type": "verified"
+            },
+            "MASMECRESCENT": {
+              "points": 58.597,
+              "type": "verified"
+            },
+            "SUBVERSIVE": {
+              "points": 56.721,
+              "type": "verified"
+            },
+            "ANOTHER PHASE": {
+              "points": 54.964,
+              "type": "verified"
+            },
+            "THE ULTIMATE RETURN": {
+              "points": 37.86,
+              "type": "verified"
+            },
+            "RETENTION": {
+              "points": 33.108,
+              "type": "verified"
+            },
+            "LOST LOVE": {
+              "points": 32.274,
+              "type": "verified"
+            },
+            "NAPALM": {
+              "points": 30.768,
+              "type": "verified"
+            },
+            "MYOCARDIA": {
+              "points": 30.105,
+              "type": "verified"
+            },
+            "HURRICANE": {
+              "points": 29.503,
+              "type": "verified"
+            },
+            "PSYCHO KILLER": {
+              "points": 28.945,
+              "type": "verified"
+            },
+            "SCHIZOPHRENIA": {
+              "points": 28.417,
+              "type": "verified"
+            },
+            "PLASMATIC": {
+              "points": 27.39,
+              "type": "verified"
+            },
+            "REDEMPTION": {
+              "points": 26.867,
+              "type": "verified"
+            },
+            "CYBERSONIC": {
+              "points": 26.322,
+              "type": "verified"
+            },
+            "MY WORST LEVEL": {
+              "points": 25.744,
+              "type": "verified"
+            },
+            "HEATSEEKER": {
+              "points": 25.125,
+              "type": "verified"
+            },
+            "THE WINGED SWORD": {
+              "points": 20.808,
+              "type": "verified"
+            },
+            "KISMET": {
+              "points": 17.723,
+              "type": "verified"
+            },
+            "WITHOUT U": {
+              "points": 16.955,
+              "type": "verified"
+            },
+            "BUNNIES I GUESS": {
+              "points": 16.195,
+              "type": "verified"
+            },
+            "BLOODBATH": {
+              "points": 80.272,
+              "type": "completed"
+            },
+            "REVERENCE": {
+              "points": 54.157,
+              "type": "completed"
+            },
+            "CROWD CONTROL": {
+              "points": 51.35,
+              "type": "completed"
+            },
+            "ALLEGIANCE": {
+              "points": 43.749,
+              "type": "completed"
+            },
+            "HYPERSONIC": {
+              "points": 42.844,
+              "type": "completed"
+            },
+            "HELIOS": {
+              "points": 39.895,
+              "type": "completed"
+            },
+            "MAKE IT DROP": {
+              "points": 36.854,
+              "type": "completed"
+            },
+            "FORBIDDEN ISLE": {
+              "points": 27.903,
+              "type": "completed"
+            },
+            "CATACLYSM": {
+              "points": 22.317,
+              "type": "completed"
+            },
+            "TANTRUM": {
+              "points": 21.568,
+              "type": "completed"
+            },
+            "AZURITE": {
+              "points": 18.495,
+              "type": "completed"
+            },
+            "TROLL LEVEL": {
+              "points": 13.979,
+              "type": "completed"
+            },
+            "ACU": {
+              "points": 12.576,
+              "type": "completed"
+            }
+          }
+        },
+        "ExoRK28": {
+          "total": 1008.607,
+          "levelPoints": 958.607,
+          "achievementPoints": 50,
+          "levelCount": 18,
+          "levels": {
+            "QUANTUM PROCESSING": {
+              "points": 108.124,
+              "type": "verified"
+            },
+            "ATHANATOS": {
+              "points": 102.938,
+              "type": "verified"
+            },
+            "BLADE OF JUSTICE": {
+              "points": 93.587,
+              "type": "verified"
+            },
+            "HEARTBEAT": {
+              "points": 75.568,
+              "type": "verified"
+            },
+            "FEXTY": {
+              "points": 53.401,
+              "type": "verified"
+            },
+            "PUMPED UP KICKS": {
+              "points": 48.82,
+              "type": "verified"
+            },
+            "RAFF X": {
+              "points": 11.902,
+              "type": "verified"
+            },
+            "AUDITORY BREAKER": {
+              "points": 85.526,
+              "type": "completed"
+            },
+            "BLOODBATH": {
+              "points": 80.272,
+              "type": "completed"
+            },
+            "AFTERMATH": {
+              "points": 63.831,
+              "type": "completed"
+            },
+            "BROKEN SIGNAL": {
+              "points": 50.081,
+              "type": "completed"
+            },
+            "THE FLAWLESS": {
+              "points": 44.592,
+              "type": "completed"
+            },
+            "CATACLYSM": {
+              "points": 22.317,
+              "type": "completed"
+            },
+            "AZURITE": {
+              "points": 18.495,
+              "type": "completed"
+            },
+            "NIWA": {
+              "points": 13.269,
+              "type": "completed"
+            },
+            "ACU": {
+              "points": 12.576,
+              "type": "completed"
+            },
+            "SONIC WAVE": {
+              "points": 52.038,
+              "type": "progressed",
+              "percent": 85
+            },
+            "SONIC WAVE REBIRTH": {
+              "points": 21.27,
+              "type": "progressed",
+              "percent": 71
+            }
+          }
+        },
+        "Ninjedu": {
+          "total": 470.38,
+          "levelPoints": 420.38,
+          "achievementPoints": 50,
+          "levelCount": 14,
+          "levels": {
+            "REVERENCE": {
+              "points": 54.157,
+              "type": "verified"
+            },
+            "CROWD CONTROL": {
+              "points": 51.35,
+              "type": "verified"
+            },
+            "FISH FISH GODMODE": {
+              "points": 50.711,
+              "type": "verified"
+            },
+            "MIZURETA": {
+              "points": 15.444,
+              "type": "verified"
+            },
+            "MEMORIES III": {
+              "points": 14.705,
+              "type": "verified"
+            },
+            "TROLL LEVEL": {
+              "points": 13.979,
+              "type": "verified"
+            },
+            "RAUCHKAMMER": {
+              "points": 11.247,
+              "type": "verified"
+            },
+            "DORADURA": {
+              "points": 52.007,
+              "type": "completed"
+            },
+            "NIWA": {
+              "points": 13.269,
+              "type": "completed"
+            },
+            "ACU": {
+              "points": 12.576,
+              "type": "completed"
+            },
+            "GLISTEN": {
+              "points": 10,
+              "type": "completed"
+            },
+            "BLADE OF JUSTICE": {
+              "points": 64.425,
+              "type": "progressed",
+              "percent": 94
+            },
+            "MOMENT": {
+              "points": 41.816,
+              "type": "progressed",
+              "percent": 67
+            },
+            "TANTRUM": {
+              "points": 14.694,
+              "type": "progressed",
+              "percent": 96
+            }
+          }
+        },
+        "Lolencio04": {
+          "total": 117.271,
+          "levelPoints": 117.271,
+          "achievementPoints": 0,
+          "levelCount": 3,
+          "levels": {
+            "FALLING UP": {
+              "points": 52.688,
+              "type": "verified"
+            },
+            "DORADURA": {
+              "points": 52.007,
+              "type": "verified"
+            },
+            "ACU": {
+              "points": 12.576,
+              "type": "completed"
+            }
+          }
+        },
+        "Quino_00": {
+          "total": 12.576,
+          "levelPoints": 12.576,
+          "achievementPoints": 0,
+          "levelCount": 1,
+          "levels": {
+            "ACU": {
+              "points": 12.576,
+              "type": "completed"
+            }
+          }
+        }
+      }
     }
   ]
 }
