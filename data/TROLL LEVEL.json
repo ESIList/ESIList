@@ -8,12 +8,12 @@
     "verificationDate": "2026-10-26",
     "tags": [],
     "filters": [
-        "2.1",
-        "long",
+        "cube",
         "timings",
         "chokepoints",
         "memory",
-        "cube"
+        "long",
+        "2.1"
     ],
     "verification": "https://youtu.be/0sSD7z73mCU?si=ScbvKfg4dkp_BXUO",
     "percentToQualify": "0",
@@ -94,7 +94,7 @@
             "date": "03-12-2026",
             "change": -1,
             "position": 117,
-            "reason": "Placed MEMORIESIII at #116"
+            "reason": "Placed MEMORIES III at #116"
         }
     ],
     "records": [
