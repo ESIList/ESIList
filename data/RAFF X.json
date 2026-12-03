@@ -8,11 +8,11 @@
     "verificationDate": "2026-10-26",
     "tags": [],
     "filters": [
-        "unrated",
-        "2.2",
-        "long",
         "slow-paced",
-        "overall"
+        "overall",
+        "long",
+        "2.2",
+        "unrated"
     ],
     "verification": "https://youtu.be/HO1CcToHH2w",
     "percentToQualify": "100",
@@ -93,7 +93,7 @@
             "date": "03-12-2026",
             "change": -1,
             "position": 120,
-            "reason": "Placed MEMORIESIII at #116"
+            "reason": "Placed MEMORIES III at #116"
         }
     ],
     "records": []
