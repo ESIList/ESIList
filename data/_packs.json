@@ -5,12 +5,6 @@
             "name": "Wasureta Easy Pack",
             "description": "Levels that follow Wasureta style gameplay and deco, but significantly easier.",
             "color": "#EA00FF"
-        },
-        {
-            "id": "nine_circles",
-            "name": "Nine Circles Pack",
-            "description": "The level that changed everything.",
-            "color": "#9C0E0E"
         }
     ]
 }
