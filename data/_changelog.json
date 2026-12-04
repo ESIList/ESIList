@@ -1,5 +1,10 @@
 [
     {
+        "date": "04-12-2026",
+        "message": "• Release of ESILIST v2.3.0.<br>• Added Packs.<br>• Fixed Position History Bugs.",
+        "featured": true
+    },
+    {
         "date": "03-12-2026",
         "message": "• Placed MEMORIES III at #116, above TROLL LEVEL and below MIZURETA, with a list requirement of 70%.<br>• cauri achieved a run of 89% on FIREWORK, an upcoming Top 1.",
         "featured": false
