@@ -44,12 +44,17 @@ test('suffixes names that conflict with static routes and resolves old top-prefi
         [{ id: '123', name: 'Runs' }, null],
         [{ id: '456', name: 'NOMAD' }, null],
         [{ id: '789', name: 'Achievements' }, null],
+        [{ id: '321', name: 'Packs' }, null],
+        [{ id: '654', name: 'Tags' }, null],
     ];
 
     assert.equal(getLevelRoute(catalog[0][0], catalog), '/runs-123');
     assert.equal(findLevelIndexBySlug(catalog, 'runs-123'), 0);
     assert.equal(getLevelRoute(catalog[2][0], catalog), '/achievements-789');
     assert.equal(findLevelIndexBySlug(catalog, 'achievements-789'), 2);
+    assert.equal(getLevelRoute(catalog[3][0], catalog), '/packs-321');
+    assert.equal(findLevelIndexBySlug(catalog, 'packs-321'), 3);
+    assert.equal(getLevelRoute(catalog[4][0], catalog), '/tags');
     assert.equal(findLevelIndexBySlug(catalog, 'top-nomad'), 1);
 });
 

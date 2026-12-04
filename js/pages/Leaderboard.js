@@ -2,7 +2,6 @@ import { fetchAchievements, fetchLeaderboard, fetchPlayerHistory } from '../cont
 import { localize } from '../util.js';
 import { calculatePlayerAchievements } from '../achievements.mjs';
 import Spinner from '../components/Spinner.js';
-import tags from "../components/List/Tags.js";
 import filterRegistry, { resolveFilter } from "../components/List/Filters.js";
 import { store } from '../main.js';
 import { getLevelRoute, getPlayerRoute } from '../route-paths.mjs';
@@ -29,7 +28,6 @@ export default {
         achievementData: null,
         loadError: false,
         activePlayerSection: 'main',
-        activeTagId: '',
         activeFilterId: '',
         activeBrowserGroup: 'recommendations',
         playerColors: {
@@ -175,6 +173,22 @@ export default {
                             <p v-else class="player-detail-empty">{{ $t('No achievements earned yet.') }}</p>
                         </section>
 
+                        <section v-if="activePackProgress.length" class="player-packs" aria-labelledby="player-packs-heading">
+                            <div class="player-achievements-heading">
+                                <h2 id="player-packs-heading">{{ $t('Pack progress') }}</h2>
+                            </div>
+                            <div class="player-pack-grid">
+                                <article v-for="pack in activePackProgress" :key="pack.id" class="player-pack-card">
+                                    <span class="player-pack-swatch" :style="{ backgroundColor: pack.color }" aria-hidden="true"></span>
+                                    <div>
+                                        <h3><router-link :to="'/packs/' + pack.id">{{ pack.name }}</router-link></h3>
+                                        <p>{{ pack.completed }}/{{ pack.total }} {{ $t('levels completed') }}</p>
+                                        <strong>{{ pack.earned ? $t('Completed') : $t('In progress') }}</strong>
+                                    </div>
+                                </article>
+                            </div>
+                        </section>
+
                         <div class="graph-container" v-if="entry.total > 0 && pointsOverTime.length > 0">
                             <canvas id="pointsChart"></canvas>
                         </div>
@@ -193,7 +207,6 @@ export default {
                                     <button type="button" :class="{ active: activeBrowserGroup === 'position' }" @click="setBrowserGroup('position')">{{ $t('Position') }}</button>
                                     <button type="button" :class="{ active: activeBrowserGroup === 'status' }" @click="setBrowserGroup('status')">{{ $t('Record status') }}</button>
                                     <button type="button" :class="{ active: activeBrowserGroup === 'filters' }" @click="setBrowserGroup('filters')">{{ $t('Filters') }}</button>
-                                    <button type="button" v-if="tagButtons.length" :class="{ active: activeBrowserGroup === 'tags' }" @click="setBrowserGroup('tags')">{{ $t('Tags') }}</button>
                                 </nav>
 
                                 <div v-if="activeBrowserGroup === 'position'" class="player-detail-button-grid">
@@ -222,18 +235,6 @@ export default {
                                         </button>
                                 </div>
 
-                                <div v-else-if="activeBrowserGroup === 'tags' && tagButtons.length" class="player-detail-filter-grid">
-                                        <button
-                                            v-for="tag in tagButtons"
-                                            :key="tag.id"
-                                            type="button"
-                                            :class="{ active: activePlayerSection === 'tag' && activeTagId === tag.id }"
-                                            @click="setTagSection(tag.id)"
-                                        >
-                                            {{ $t(tag.name) }}
-                                            <small>{{ tag.count }}</small>
-                                        </button>
-                                </div>
                             </div>
 
                             <div v-if="activeBrowserGroup === 'recommendations'" class="player-recommendations-container">
@@ -312,6 +313,10 @@ export default {
             );
         },
 
+        activePackProgress() {
+            return (this.entry?.packProgress || []).filter((pack) => pack.total > 0);
+        },
+
         pointsOverTime() {
             if (!this.entry) return [];
 
@@ -335,7 +340,6 @@ export default {
             });
 
             const dates = Object.keys(groupedByDate).sort((a, b) => new Date(a) - new Date(b));
-
             return Object.entries(groupedByDate).map(([date, total]) => ({
                 date,
                 total
@@ -358,28 +362,6 @@ export default {
             return this.allLevels.filter(l => !attempted.has(l.level));
         },
 
-        tagButtons() {
-            if (!Array.isArray(this.allLevels)) return [];
-            const counts = new Map();
-            this.allLevels.forEach((level) => {
-                if (!Array.isArray(level.tags)) return;
-                level.tags.forEach((raw) => {
-                    const id = String(raw).trim();
-                    if (!id) return;
-                    const key = id.toLowerCase();
-                    if (!counts.has(key)) counts.set(key, { id: key, name: id, count: 0 });
-                    counts.get(key).count++;
-                });
-            });
-            const registered = tags
-                .filter((tag) => counts.has(String(tag.id).toLowerCase()))
-                .map((tag) => ({ ...counts.get(String(tag.id).toLowerCase()), id: String(tag.id).toLowerCase(), name: tag.name }));
-            const registeredIds = new Set(registered.map((tag) => tag.id));
-            const extras = [...counts.values()].filter((tag) => !registeredIds.has(tag.id))
-                .sort((a, b) => a.name.localeCompare(b.name));
-            return [...registered, ...extras];
-        },
-
         playerSectionTitle() {
             if (this.activeBrowserGroup === 'recommendations') return this.$t('Recommended levels');
 
@@ -395,10 +377,6 @@ export default {
             if (this.activePlayerSection === 'filter') {
                 const filter = this.filterProgress.find((item) => item.id === this.activeFilterId);
                 return filter ? this.$t(filter.name) : this.$t('Gameplay filter');
-            }
-            if (this.activePlayerSection === 'tag') {
-                const tag = this.tagButtons.find((item) => item.id === this.activeTagId);
-                return tag ? this.$t(tag.name) : this.$t('Tags');
             }
             return this.$t(titles[this.activePlayerSection] || 'Main list (#1–75)');
         },
@@ -464,13 +442,6 @@ export default {
                 return this.allLevels
                     .filter((level) => Array.isArray(level.filters) && level.filters.some((raw) =>
                         normalizeLeaderboardFilter(raw) === this.activeFilterId
-                    ))
-                    .map((level) => buildLevel(level));
-            }
-            if (this.activePlayerSection === 'tag') {
-                return this.allLevels
-                    .filter((level) => Array.isArray(level.tags) && level.tags.some((raw) =>
-                        String(raw).trim().toLowerCase() === this.activeTagId
                     ))
                     .map((level) => buildLevel(level));
             }
@@ -549,7 +520,6 @@ export default {
     watch: {
         selected() {
             this.activePlayerSection = 'main';
-            this.activeTagId = '';
             this.activeFilterId = '';
             this.activeBrowserGroup = 'recommendations';
         },
@@ -660,7 +630,6 @@ export default {
             this.selected = index;
             this.showingGlobalGraph = false;
             this.activePlayerSection = 'main';
-            this.activeTagId = '';
             this.activeFilterId = '';
             this.activeBrowserGroup = 'recommendations';
             const path = getPlayerRoute(player.user);
@@ -672,7 +641,6 @@ export default {
 
         setPlayerSection(section) {
             this.activePlayerSection = section;
-            this.activeTagId = '';
             this.activeFilterId = '';
         },
 
@@ -685,22 +653,12 @@ export default {
             } else if (group === 'filters' && this.activePlayerSection !== 'filter') {
                 this.activePlayerSection = 'filter';
                 this.activeFilterId = this.filterProgress.length ? this.filterProgress[0].id : '';
-            } else if (group === 'tags' && this.activePlayerSection !== 'tag') {
-                this.activePlayerSection = 'tag';
-                this.activeTagId = this.tagButtons.length ? this.tagButtons[0].id : '';
             }
         },
 
         setFilterSection(filterId) {
             this.activePlayerSection = 'filter';
             this.activeFilterId = filterId;
-            this.activeTagId = '';
-        },
-
-        setTagSection(tagId) {
-            this.activePlayerSection = 'tag';
-            this.activeTagId = tagId;
-            this.activeFilterId = '';
         },
 
         selectRecommendedLevel(level) {

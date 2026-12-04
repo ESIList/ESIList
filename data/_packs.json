@@ -1,0 +1,34 @@
+{
+    "packs": [
+        {
+            "id": "wasureta_easy",
+            "name": "Wasureta Easy Pack",
+            "description": "Levels that follow Wasureta style gameplay and deco, but significantly easier.",
+            "color": "#EA00FF"
+        },
+        {
+            "id": "videogame",
+            "name": "Videogame Pack",
+            "description": "Levels that follow videogame style and/or gameplay.",
+            "color": "#4C2FF3"
+        },
+        {
+            "id": "newgen_trilogy",
+            "name": "Newgen Trilogy Pack",
+            "description": "Most original progression ever.",
+            "color": "#5087FF"
+        },
+        {
+            "id": "robtop",
+            "name": "Robtop Pack",
+            "description": "Hit it Rob.",
+            "color": "#C7C3C9"
+        },
+        {
+            "id": "nine_circles",
+            "name": "Nine Circles Pack",
+            "description": "The level that changed everything.",
+            "color": "#9C0E0E"
+        }
+    ]
+}

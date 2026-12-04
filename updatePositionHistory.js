@@ -46,7 +46,7 @@ newList.forEach((name, index) => {
       date: today,
       change: null,
       position: newPosition,
-      reason: "Added to list"
+      reason: "Added to the List"
     });
   } 
   // Moved level

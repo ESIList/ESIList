@@ -277,7 +277,8 @@
     font-size: 1.25rem;
     font-variant-numeric: tabular-nums;
 }
-.player-achievements {
+.player-achievements,
+.player-packs {
     display: grid;
     gap: 0.75rem;
     padding: 1rem;
@@ -326,6 +327,41 @@
     opacity: 0.78;
 }
 .player-achievement-card strong {
+    color: var(--color-primary);
+    font-size: 0.8rem;
+}
+.player-pack-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 0.65rem;
+}
+.player-pack-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.7rem;
+    padding: 0.8rem;
+    border: 1px solid var(--color-background-hover);
+    border-radius: 0.65rem;
+    background: var(--color-background);
+}
+.player-pack-swatch {
+    flex: 0 0 0.85rem;
+    width: 0.85rem;
+    height: 0.85rem;
+    margin-top: 0.25rem;
+    border-radius: 50%;
+}
+.player-pack-card h3 {
+    font-size: 1rem;
+}
+.player-pack-card p {
+    margin-block: 0.25rem;
+    color: var(--color-on-background);
+    font-size: 0.85rem;
+    opacity: 0.78;
+}
+.player-pack-card strong,
+.player-pack-card small {
     color: var(--color-primary);
     font-size: 0.8rem;
 }
@@ -553,10 +589,6 @@
         margin-top: 0.25rem;
         padding-block: 0;
         font-size: 0.9rem;
-    }
-
-    .page-leaderboard .player .bonus-table tr {
-        grid-template-columns: minmax(0, 1fr) auto;
     }
 
     .page-leaderboard .mobile-board-button {

@@ -1,7 +1,8 @@
 import { recordsApiUrl } from '../admin/config.js';
 import filterRegistry, { normalizeFilterId } from '../components/List/Filters.js';
-import { fetchLeaderboard, fetchList, fetchRuns } from '../content.js';
+import { fetchAchievements, fetchLeaderboard, fetchList, fetchPacks, fetchRuns } from '../content.js';
 import { validateAchievementData, normalizeAchievementPlayer, calculatePlayerAchievements, achievementRuleTypes, getAchievementRules } from '../achievements.mjs';
+import { normalizePackValue, validatePackData } from '../packs.mjs';
 import { store } from '../main.js';
 
 const levelNamePattern = /^[A-Za-z0-9][A-Za-z0-9 _'-]{0,99}$/;
@@ -11,6 +12,7 @@ const achievementRuleDescriptions = {
     points: 'Reach {threshold} level points',
     rank: 'Reach the top {threshold} in the base leaderboard',
     completed_levels: 'Complete selected levels: {levels}',
+    completed_packs: 'Complete selected packs: {packs}',
     completed_top: 'Complete {threshold} levels within the top {top}',
     completed_all_top: 'Complete all levels in the top {threshold}',
 };
@@ -24,7 +26,6 @@ function emptyLevel(name = '') {
         verifier: '',
         aredl: '',
         verificationDate: '',
-        tagsText: '',
         verification: '',
         percentToQualify: '100',
         positionHistory: [],
@@ -82,6 +83,15 @@ function emptyAchievement() {
 
 function emptyAchievementData() {
     return { achievements: [], awards: [] };
+}
+
+function emptyPack() {
+    return {
+        id: '',
+        name: '',
+        description: '',
+        color: '#5087FF',
+    };
 }
 
 export default {
@@ -223,6 +233,102 @@ export default {
                             </button>
                         </section>
                     </section>
+                    <section v-else-if="selectedCategory === 'packs'" class="admin-records-packs">
+                        <div class="admin-pack-layout">
+                            <section class="admin-pack-catalog">
+                                <div class="admin-pack-section-heading">
+                                    <div>
+                                        <h2>{{ $t('Packs') }}</h2>
+                                        <p>{{ $t('Packs organize levels and can be used as achievement requirements.') }}</p>
+                                    </div>
+                                    <span>{{ packData.packs.length }}</span>
+                                </div>
+                                <p v-if="!packData.packs.length" class="admin-records-hint">{{ $t('No packs have been created yet.') }}</p>
+                                <article v-for="pack in packData.packs" :key="pack.id" class="admin-pack-card">
+                                    <div class="admin-pack-card-heading">
+                                        <span class="admin-records-pack-swatch" :style="{ backgroundColor: pack.color }" aria-hidden="true"></span>
+                                        <div>
+                                            <h3>{{ pack.name }}</h3>
+                                            <small>{{ packLevelEntries(pack).length }} {{ $t('levels') }}</small>
+                                        </div>
+                                        <div class="admin-pack-actions">
+                                            <button class="admin-records-button admin-records-button-secondary" type="button" @click="editPack(pack)" :disabled="busy">{{ $t('Edit') }}</button>
+                                            <button class="admin-records-button admin-records-button-danger" type="button" @click="deletePack(pack)" :disabled="busy">{{ $t('Delete') }}</button>
+                                        </div>
+                                    </div>
+                                    <p>{{ pack.description }}</p>
+                                    <details class="admin-pack-levels">
+                                        <summary>{{ $t('View pack levels') }} ({{ packLevelEntries(pack).length }})</summary>
+                                        <ol>
+                                            <li v-for="level in packLevelEntries(pack)" :key="level.path">
+                                                <button type="button" @click="editPackLevel(level)" :disabled="busy">
+                                                    <span>#{{ level.rank }}</span>{{ level.name }}
+                                                </button>
+                                            </li>
+                                            <li v-if="!packLevelEntries(pack).length" class="admin-pack-empty">{{ $t('No levels assigned yet.') }}</li>
+                                        </ol>
+                                    </details>
+                                </article>
+                            </section>
+
+                            <form class="admin-pack-editor" @submit.prevent="savePack">
+                                <h2>{{ $t(packEditingId ? 'Edit pack' : 'Create pack') }}</h2>
+                                <label>
+                                    {{ $t('Pack ID') }}
+                                    <input v-model.trim="packDraft.id" maxlength="60" pattern="[a-z0-9][a-z0-9_-]*" required :disabled="busy || Boolean(packEditingId)">
+                                </label>
+                                <label>
+                                    {{ $t('Pack name') }}
+                                    <input v-model.trim="packDraft.name" maxlength="100" required :disabled="busy">
+                                </label>
+                                <label>
+                                    {{ $t('Description') }}
+                                    <textarea v-model.trim="packDraft.description" maxlength="500" rows="3" required :disabled="busy"></textarea>
+                                </label>
+                                <label class="admin-pack-color-field">
+                                    {{ $t('Pack color') }}
+                                    <input v-model="packDraft.color" type="color" :disabled="busy">
+                                </label>
+                                <div class="admin-pack-editor-actions">
+                                    <button class="admin-records-button" type="submit" :disabled="busy || !packDataLoaded">{{ $t(packEditingId ? 'Save pack' : 'Create pack') }}</button>
+                                    <button v-if="packEditingId" class="admin-records-button admin-records-button-secondary" type="button" @click="cancelPackEdit" :disabled="busy">{{ $t('Cancel') }}</button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <section class="admin-pack-assignment">
+                            <div class="admin-pack-section-heading">
+                                <div>
+                                    <h2>{{ $t('Pack membership') }}</h2>
+                                    <p>{{ $t('Choose which levels belong to each pack.') }}</p>
+                                </div>
+                                <span>{{ selectedPackLevelPaths.length }} {{ $t('selected') }}</span>
+                            </div>
+                            <div class="admin-pack-assignment-controls">
+                                <label>
+                                    {{ $t('Pack') }}
+                                    <select v-model="selectedPackForMembershipId" @change="loadPackMembership" :disabled="busy || !packData.packs.length">
+                                        <option v-for="pack in packData.packs" :key="pack.id" :value="pack.id">{{ pack.name }}</option>
+                                    </select>
+                                </label>
+                                <label>
+                                    {{ $t('Search levels') }}
+                                    <input v-model.trim="membershipSearch" type="search" :disabled="busy">
+                                </label>
+                            </div>
+                            <div class="admin-pack-level-picker" role="group" :aria-label="$t('Pack levels')">
+                                <label v-for="level in packMembershipLevels" :key="level.path" class="admin-pack-level-option">
+                                    <input v-model="selectedPackLevelPaths" type="checkbox" :value="level.path" :disabled="busy || level.unavailable">
+                                    <span class="admin-pack-level-rank">#{{ level.rank }}</span>
+                                    <span>{{ level.name }}</span>
+                                </label>
+                                <p v-if="!packMembershipLevels.length" class="admin-records-hint">{{ $t('No levels match this search.') }}</p>
+                            </div>
+                            <button class="admin-records-button" type="button" @click="savePackMembership" :disabled="busy || !selectedPackForMembershipId || !packDataLoaded">
+                                {{ $t('Save pack assignments') }}
+                            </button>
+                        </section>
+                    </section>
                     <section v-else-if="selectedCategory === 'achievements'" class="admin-records-achievements">
                         <div class="admin-records-achievement-columns">
                             <section class="admin-records-achievement-panel">
@@ -274,7 +380,16 @@ export default {
                                                 </select>
                                                 <small>{{ $t('Every selected level is required.') }}</small>
                                             </label>
-                                            <template v-else>
+                                            <label v-else-if="requirement.type === 'completed_packs'" class="admin-records-achievement-levels">
+                                                {{ $t('Select packs') }}
+                                                <select v-model="requirement.packs" multiple size="5" required :disabled="busy || !packData.packs.length">
+                                                    <option v-for="pack in packData.packs" :key="pack.id" :value="pack.id">
+                                                        {{ pack.name }} · {{ packLevelEntries(pack).length }} {{ $t('levels') }}
+                                                    </option>
+                                                </select>
+                                                <small>{{ $t('Every selected pack must be completed.') }}</small>
+                                            </label>
+                                            <template v-else-if="requirement.type !== 'completed_packs'">
                                                 <label>
                                                     {{ $t(requirement.type === 'completed_top' ? 'Number of levels' : requirement.type === 'completed_all_top' ? 'Top rank limit' : 'Rule threshold') }}
                                                     <input
@@ -502,10 +617,13 @@ export default {
                                     {{ $t('Verification video URL') }}
                                     <input v-model.trim="levelForm.verification" type="url" :disabled="busy">
                                 </label>
-                                <label>
-                                    {{ $t('Tags (one per line)') }}
-                                    <textarea v-model="levelForm.tagsText" rows="3" :disabled="busy"></textarea>
-                                </label>
+                                <div v-if="packData.packs.length" class="admin-records-field-wide admin-records-pack-options" role="group" :aria-label="$t('Packs')">
+                                    <p class="admin-records-filter-heading">{{ $t('Packs') }} ({{ selectedPackIds.length }})</p>
+                                    <label v-for="pack in packData.packs" :key="pack.id" class="admin-records-filter-option">
+                                        <input v-model="selectedPackIds" type="checkbox" :value="pack.id" :disabled="busy">
+                                        <span>{{ pack.name }}</span>
+                                    </label>
+                                </div>
                                 <label class="admin-records-field-wide">
                                     {{ $t('Search filters') }}
                                     <input v-model.trim="filterSearch" type="search" :disabled="busy">
@@ -639,6 +757,7 @@ export default {
             { id: 'records', label: 'Records' },
             { id: 'changelog', label: 'Changelog' },
             { id: 'site-settings', label: 'Site settings' },
+            { id: 'packs', label: 'Packs' },
             { id: 'achievements', label: 'Achievements' },
         ],
         selectedCategory: 'verifications',
@@ -657,6 +776,15 @@ export default {
         filterSearch: '',
         selectedFilterIds: [],
         customFilters: [],
+        selectedPackIds: [],
+        unknownPackIds: [],
+        packData: { packs: [] },
+        packDataLoaded: false,
+        packDraft: emptyPack(),
+        packEditingId: '',
+        selectedPackForMembershipId: '',
+        selectedPackLevelPaths: [],
+        membershipSearch: '',
         runForm: emptyRun(),
         isNewLevel: false,
         busy: false,
@@ -726,6 +854,12 @@ export default {
             const search = this.searchQuery.toLocaleLowerCase();
             return this.categoryItems.filter((item) =>
                 !search || `${item.name} ${item.path} ${item.rank}`.toLocaleLowerCase().includes(search),
+            );
+        },
+        packMembershipLevels() {
+            const search = this.membershipSearch.toLocaleLowerCase();
+            return this.levelEntries.filter((level) =>
+                !search || `${level.name} ${level.path} ${level.rank}`.toLocaleLowerCase().includes(search),
             );
         },
         visibleFilterOptions() {
@@ -824,6 +958,15 @@ export default {
                 }));
             }
             this.error = loadErrors.join(' ');
+            const packs = await fetchPacks();
+            if (packs) {
+                this.packData = packs;
+                this.packDataLoaded = true;
+                this.selectedPackForMembershipId = packs.packs[0]?.id || '';
+                this.loadPackMembership();
+            } else {
+                this.error = this.$t('Could not load pack data.');
+            }
         } catch {
             this.error = this.$t('The level and verification lists could not be loaded.');
         }
@@ -883,11 +1026,15 @@ export default {
             this.levelForm = emptyLevel();
             this.runForm = emptyRun();
             this.isNewLevel = false;
+            this.selectedPackIds = [];
+            this.unknownPackIds = [];
+            this.cancelPackEdit();
             this.searchQuery = '';
             this.error = '';
             this.success = '';
             if (category === 'changelog') await this.loadChangelog();
             if (category === 'site-settings') await this.loadSiteSettings();
+            if (category === 'packs') await this.loadPacks();
             if (category === 'achievements') await this.loadAchievements();
         },
         async selectItem(item) {
@@ -916,6 +1063,220 @@ export default {
                 this.siteSettingsLoaded = false;
                 this.error = this.$t('Could not load site settings.');
                 console.error('Failed to load site settings.', error);
+            } finally {
+                this.busy = false;
+            }
+        },
+        async loadPacks() {
+            this.busy = true;
+            this.error = '';
+            try {
+                const packs = await fetchPacks();
+                if (!packs) throw new Error(this.$t('Could not load pack data.'));
+                this.packData = packs;
+                this.packDataLoaded = true;
+                if (!packs.packs.some((pack) => pack.id === this.selectedPackForMembershipId)) {
+                    this.selectedPackForMembershipId = packs.packs[0]?.id || '';
+                }
+                this.loadPackMembership();
+            } catch (error) {
+                this.packDataLoaded = false;
+                this.error = error.message || this.$t('Could not load pack data.');
+            } finally {
+                this.busy = false;
+            }
+        },
+        loadPackMembership() {
+            const pack = this.packData.packs.find((item) => item.id === this.selectedPackForMembershipId);
+            if (!pack) {
+                this.selectedPackLevelPaths = [];
+                return;
+            }
+            this.selectedPackLevelPaths = this.levelEntries
+                .filter((level) =>
+                    Array.isArray(level.packs) && level.packs.some((id) =>
+                        normalizePackValue(id) === normalizePackValue(pack.id),
+                    ),
+                )
+                .map(({ path }) => path);
+        },
+        async savePackMembership() {
+            const pack = this.packData.packs.find((item) => item.id === this.selectedPackForMembershipId);
+            if (!pack) return;
+            if (this.levelEntries.some((level) => level.unavailable)) {
+                this.error = this.$t('Cannot save pack assignments while some level files are unavailable.');
+                this.success = '';
+                return;
+            }
+
+            this.busy = true;
+            this.error = '';
+            this.success = '';
+            try {
+                const selectedPaths = new Set(this.selectedPackLevelPaths);
+                const files = [];
+                const updatedEntries = this.levelEntries.map((level) => {
+                    const existingPacks = Array.isArray(level.packs) ? level.packs : [];
+                    const shouldBeAssigned = selectedPaths.has(level.path);
+                    const updatedPacks = existingPacks.filter((id) =>
+                        normalizePackValue(id) !== normalizePackValue(pack.id),
+                    );
+                    if (shouldBeAssigned) updatedPacks.push(pack.id);
+                    const packsChanged = JSON.stringify(existingPacks) !== JSON.stringify(updatedPacks);
+                    if (!packsChanged) return level;
+                    const updated = { ...level, packs: updatedPacks };
+                    files.push({
+                        path: `data/${level.path}.json`,
+                        content: levelFileContent(updated),
+                    });
+                    return updated;
+                });
+                if (!files.length) {
+                    this.success = this.$t('Pack assignments are already up to date.');
+                    return;
+                }
+                files.unshift({
+                    path: 'data/_list.json',
+                    content: JSON.stringify(this.levels, null, 4),
+                });
+                await this.request('/api/files', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        files,
+                        expectedList: this.levels,
+                    }),
+                });
+                this.levelEntries = updatedEntries;
+                this.success = this.$t('Pack assignments saved.');
+            } catch (error) {
+                this.error = error.message;
+            } finally {
+                this.busy = false;
+            }
+        },
+        async savePackData(updated) {
+            if (!this.packDataLoaded) throw new Error(this.$t('Could not load pack data.'));
+            if (!validatePackData(updated)) throw new Error(this.$t('Pack data is invalid.'));
+            await this.request('/api/files', {
+                method: 'POST',
+                body: JSON.stringify({
+                    files: [{
+                        path: 'data/_packs.json',
+                        content: JSON.stringify(updated, null, 4),
+                    }],
+                    expectedPacks: this.packData,
+                }),
+            });
+            this.packData = updated;
+            this.success = this.$t('Pack changes saved.');
+        },
+        async savePack() {
+            this.busy = true;
+            this.error = '';
+            this.success = '';
+            try {
+                const id = this.packDraft.id.trim();
+                const pack = {
+                    id,
+                    name: this.packDraft.name.trim(),
+                    description: this.packDraft.description.trim(),
+                    color: this.packDraft.color,
+                };
+                if (!/^[a-z0-9][a-z0-9_-]{0,59}$/.test(id)) {
+                    throw new Error(this.$t('Use a lowercase pack ID with letters, numbers, underscores, or hyphens.'));
+                }
+                if (this.packData.packs.some((item) => item.id === id && item.id !== this.packEditingId)) {
+                    throw new Error(this.$t('Pack IDs must be unique.'));
+                }
+                if (this.packData.packs.some((item) =>
+                    item.name.trim().toLowerCase() === pack.name.toLowerCase() && item.id !== this.packEditingId,
+                )) {
+                    throw new Error(this.$t('Pack names must be unique.'));
+                }
+                if (!pack.name || pack.name.length > 100 || !pack.description || pack.description.length > 500 ||
+                    !/^#[0-9a-f]{6}$/i.test(pack.color)) {
+                    throw new Error(this.$t('Complete the pack fields with valid values.'));
+                }
+                const packs = this.packEditingId
+                    ? this.packData.packs.map((item) => item.id === this.packEditingId ? pack : item)
+                    : [...this.packData.packs, pack];
+                await this.savePackData({ ...this.packData, packs });
+                this.selectedPackForMembershipId = id;
+                this.loadPackMembership();
+                this.cancelPackEdit();
+            } catch (error) {
+                this.error = error.message;
+                this.success = '';
+            } finally {
+                this.busy = false;
+            }
+        },
+        editPack(pack) {
+            this.packDraft = { ...pack };
+            this.packEditingId = pack.id;
+            this.error = '';
+            this.success = '';
+        },
+        cancelPackEdit() {
+            this.packDraft = emptyPack();
+            this.packEditingId = '';
+        },
+        packLevelEntries(pack) {
+            return this.levelEntries.filter((level) =>
+                Array.isArray(level.packs) && level.packs.some((id) =>
+                    normalizePackValue(id) === normalizePackValue(pack.id),
+                ),
+            );
+        },
+        packUsage(pack) {
+            return this.packLevelEntries(pack).length;
+        },
+        async editPackLevel(level) {
+            await this.selectCategory('records');
+            await this.selectItem(level);
+        },
+        async deletePack(pack) {
+            if (this.levelEntries.some((level) => level.unavailable)) {
+                this.error = this.$t('Cannot delete a pack while some level files are unavailable.');
+                this.success = '';
+                return;
+            }
+            if (this.packUsage(pack) > 0) {
+                this.error = this.$t('Remove this pack from all assigned levels before deleting it.');
+                this.success = '';
+                return;
+            }
+            if (!window.confirm(this.$t('Delete pack {name}?', { name: pack.name }))) return;
+            this.busy = true;
+            this.error = '';
+            this.success = '';
+            try {
+                if (!this.achievementDataLoaded) {
+                    const achievements = await fetchAchievements();
+                    if (!achievements) throw new Error(this.$t('Could not load achievements.'));
+                    this.achievementData = achievements;
+                    this.achievementDataLoaded = true;
+                }
+                const packIsRequired = this.achievementData.achievements.some((achievement) =>
+                    getAchievementRules(achievement).some((rule) =>
+                        rule.type === 'completed_packs' && rule.packs.includes(pack.id),
+                    ),
+                );
+                if (packIsRequired) {
+                    throw new Error(this.$t('Remove this pack from achievement requirements before deleting it.'));
+                }
+                await this.savePackData({
+                    ...this.packData,
+                    packs: this.packData.packs.filter((item) => item.id !== pack.id),
+                });
+                if (this.selectedPackForMembershipId === pack.id) {
+                    this.selectedPackForMembershipId = this.packData.packs[0]?.id || '';
+                    this.loadPackMembership();
+                }
+                if (this.packEditingId === pack.id) this.cancelPackEdit();
+            } catch (error) {
+                this.error = error.message;
+                this.success = '';
             } finally {
                 this.busy = false;
             }
@@ -1030,6 +1391,9 @@ export default {
                     if (requirement.type === 'completed_levels') {
                         return { type: requirement.type, levels: [...requirement.levels] };
                     }
+                    if (requirement.type === 'completed_packs') {
+                        return { type: requirement.type, packs: [...requirement.packs] };
+                    }
                     if (requirement.type === 'completed_top') {
                         return {
                             type: requirement.type,
@@ -1055,9 +1419,12 @@ export default {
                                 !entry.unavailable &&
                                 normalizeAchievementPlayer(entry.name) === normalizeAchievementPlayer(level),
                             )));
+                    const validPacks = rule.type !== 'completed_packs' ||
+                        (Array.isArray(rule.packs) && rule.packs.length > 0 &&
+                            rule.packs.every((packId) => this.packData.packs.some((pack) => pack.id === packId)));
                     if (!validRuleType ||
-                        (rule.type !== 'completed_levels' && !validThreshold) ||
-                        !validTop || !validLevels) {
+                        (!['completed_levels', 'completed_packs'].includes(rule.type) && !validThreshold) ||
+                        !validTop || !validLevels || !validPacks) {
                         throw new Error(this.$t('Complete the achievement fields with valid values.'));
                     }
                 }
@@ -1089,6 +1456,7 @@ export default {
                 rules: getAchievementRules(achievement).map((rule) => ({
                     ...rule,
                     ...(Array.isArray(rule.levels) ? { levels: [...rule.levels] } : {}),
+                    ...(Array.isArray(rule.packs) ? { packs: [...rule.packs] } : {}),
                 })),
             };
             this.error = '';
@@ -1104,6 +1472,7 @@ export default {
                 threshold: 1,
                 top: 10,
                 levels: [],
+                packs: [],
             });
         },
         normalizeAchievementRequirement(requirement) {
@@ -1111,14 +1480,22 @@ export default {
                 requirement.levels = Array.isArray(requirement.levels) ? requirement.levels : [];
                 delete requirement.threshold;
                 delete requirement.top;
+                delete requirement.packs;
+            } else if (requirement.type === 'completed_packs') {
+                requirement.packs = Array.isArray(requirement.packs) ? requirement.packs : [];
+                delete requirement.threshold;
+                delete requirement.top;
+                delete requirement.levels;
             } else if (requirement.type === 'completed_top') {
                 requirement.threshold = Number(requirement.threshold) || 1;
                 requirement.top = Number(requirement.top) || 10;
                 delete requirement.levels;
+                delete requirement.packs;
             } else {
                 requirement.threshold = Number(requirement.threshold) || 1;
                 delete requirement.top;
                 delete requirement.levels;
+                delete requirement.packs;
             }
         },
         removeAchievementRequirement(index) {
@@ -1132,6 +1509,9 @@ export default {
                     threshold: rule.threshold,
                     top: rule.top,
                     levels: (rule.levels || []).join(', '),
+                    packs: (rule.packs || []).map((id) =>
+                        this.packData.packs.find((pack) => pack.id === id)?.name || id,
+                    ).join(', '),
                 };
                 return this.$t(achievementRuleDescriptions[rule.type] || 'Automatic', values);
             }).join(` ${this.$t('and')} `);
@@ -1218,7 +1598,14 @@ export default {
                     };
                 } else {
                     const filters = Array.isArray(level.filters) ? level.filters : [];
+                    const levelPacks = Array.isArray(level.packs) ? level.packs : [];
                     const knownFilterIds = new Set(this.filterOptions.map(({ id }) => id));
+                    const assignedPacks = this.packData.packs.filter((pack) =>
+                        levelPacks.some((id) => normalizePackValue(id) === normalizePackValue(pack.id)),
+                    );
+                    this.unknownPackIds = levelPacks.filter((id) =>
+                        !this.packData.packs.some((pack) => pack.id === id),
+                    );
                     this.levelForm = {
                         ...emptyLevel(level.name || this.selectedName),
                         id: level.id == null ? '' : String(level.id),
@@ -1227,7 +1614,6 @@ export default {
                         verifier: level.verifier || '',
                         aredl: level.aredl || '',
                         verificationDate: level.verificationDate || '',
-                        tagsText: Array.isArray(level.tags) ? level.tags.join('\n') : '',
                         verification: level.verification || '',
                         percentToQualify: String(level.percentToQualify ?? '100'),
                         positionHistory: Array.isArray(level.positionHistory)
@@ -1243,6 +1629,7 @@ export default {
                     this.selectedFilterIds = filters
                         .map(normalizeFilterId)
                         .filter((filter) => knownFilterIds.has(filter));
+                    this.selectedPackIds = assignedPacks.map(({ id }) => id);
                     this.customFilters = filters
                         .filter((filter) => !knownFilterIds.has(normalizeFilterId(filter)))
                         .map(String)
@@ -1256,6 +1643,8 @@ export default {
                 this.levelForm = emptyLevel();
                 this.runForm = emptyRun();
                 this.selectedFilterIds = [];
+                this.selectedPackIds = [];
+                this.unknownPackIds = [];
                 this.customFilters = [];
                 this.filterSearch = '';
             } finally {
@@ -1299,6 +1688,8 @@ export default {
             this.selectedLevelPosition = this.newLevelRank;
             this.levelForm = emptyLevel(name);
             this.selectedFilterIds = [];
+            this.selectedPackIds = [];
+            this.unknownPackIds = [];
             this.customFilters = [];
             this.filterSearch = '';
             this.runForm = emptyRun();
@@ -1331,6 +1722,8 @@ export default {
             this.runForm = emptyRun(name);
             this.levelForm = emptyLevel();
             this.selectedFilterIds = [];
+            this.selectedPackIds = [];
+            this.unknownPackIds = [];
             this.customFilters = [];
             this.filterSearch = '';
         },
@@ -1508,7 +1901,7 @@ export default {
                         date: formatHistoryDate(),
                         change: null,
                         position: this.newLevelRank,
-                        reason: `Placed ${this.selectedName} at #${this.newLevelRank}`,
+                        reason: 'Added to the List',
                     });
                 }
                 const level = {
@@ -1519,7 +1912,12 @@ export default {
                     verifier: this.levelForm.verifier.trim(),
                     aredl: this.levelForm.aredl.trim(),
                     verificationDate: this.levelForm.verificationDate,
-                    tags: this.levelForm.tagsText.split(/\r?\n/).map((tag) => tag.trim()).filter(Boolean),
+                    packs: [
+                        ...this.unknownPackIds,
+                        ...this.packData.packs
+                            .filter((pack) => this.selectedPackIds.includes(pack.id))
+                            .map(({ id }) => id),
+                    ].filter((id, index, packs) => packs.indexOf(id) === index),
                     filters: [
                         ...this.filterOptions
                             .filter(({ id }) => this.selectedFilterIds.includes(id))

@@ -219,6 +219,35 @@ test('supports selected levels and top-N completion requirements', () => {
     );
 });
 
+test('requires every selected pack to be completed before awarding its achievement', () => {
+    const catalog = {
+        achievements: [{
+            id: 'pack-completion',
+            name: 'Pack completion',
+            description: 'Complete both selected packs.',
+            icon: '🏆',
+            points: 15,
+            rules: [{ type: 'completed_packs', packs: ['first-pack', 'second-pack'] }],
+        }],
+        awards: [],
+    };
+    const packPlayer = {
+        ...player,
+        packProgress: [
+            { id: 'first-pack', earned: true },
+            { id: 'second-pack', earned: false },
+        ],
+    };
+
+    assert.deepEqual(calculatePlayerAchievements(catalog, packPlayer, 1).achievements, []);
+
+    packPlayer.packProgress[1].earned = true;
+    assert.deepEqual(
+        calculatePlayerAchievements(catalog, packPlayer, 1).achievements.map(({ id }) => id),
+        ['pack-completion'],
+    );
+});
+
 test('validates definitions and unique per-player overrides', () => {
     assert.equal(validateAchievementData(data), true);
     assert.equal(validateAchievementData({
@@ -273,6 +302,28 @@ test('validates definitions and unique per-player overrides', () => {
             icon: '🏆',
             points: 10,
             rules: [{ type: 'completed_levels', levels: ['MAYHEM', 'mayhem'] }],
+        }],
+        awards: [],
+    }), false);
+    assert.equal(validateAchievementData({
+        achievements: [{
+            id: 'pack-requirement',
+            name: 'Pack requirement',
+            description: 'Complete a selected pack.',
+            icon: '🏆',
+            points: 10,
+            rules: [{ type: 'completed_packs', packs: ['example-pack'] }],
+        }],
+        awards: [],
+    }), true);
+    assert.equal(validateAchievementData({
+        achievements: [{
+            id: 'invalid-pack-requirement',
+            name: 'Invalid pack requirement',
+            description: 'Do not duplicate a pack.',
+            icon: '🏆',
+            points: 10,
+            rules: [{ type: 'completed_packs', packs: ['example-pack', 'example-pack'] }],
         }],
         awards: [],
     }), false);

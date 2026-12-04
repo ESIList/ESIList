@@ -5,7 +5,6 @@ import { fetchEditors, fetchList } from "../content.js";
 
 import Spinner from "../components/Spinner.js";
 import LevelAuthors from "../components/List/LevelAuthors.js";
-import tags from "../components/List/Tags.js";
 import filterRegistry, { normalizeFilterId, resolveFilter } from "../components/List/Filters.js";
 import { findLevelIndexBySlug, getLevelRoute, getPlayerRoute } from "../route-paths.mjs";
 
@@ -118,18 +117,6 @@ export default {
                         – “{{ level.subtitle }}”
                     </p>
                     <LevelAuthors :author="level.author" :verifier="level.verifier"></LevelAuthors>
-
-                    <div class="tags" v-if="level.tags && level.tags.length">
-                        <button
-                            v-for="tagName in level.tags"
-                            :key="tagName"
-                            class="tag clickable"
-                            :style="tagStyle(tagName)"
-                            @click="goToTag(tagName)"
-                        >
-                            {{ $t(getTagDisplayName(tagName)) }}
-                        </button>
-                    </div>
 
                     <iframe class="video" id="videoframe" :src="video" frameborder="0"></iframe>
 
@@ -516,31 +503,5 @@ export default {
         closeFilters() {
             this.showFilters = false;
         },
-        // tag system methods
-        getTag(tagName) {
-            return tags.find(
-                (t) =>
-                    t.name.toLowerCase() === tagName.toLowerCase() ||
-                    t.id.toLowerCase() === tagName.toLowerCase()
-            );
-        },
-        tagStyle(tagName) {
-            const tag = this.getTag(tagName);
-            return tag
-                ? { backgroundColor: tag.color }
-                : { backgroundColor: "#888" };
-        },
-        getTagDisplayName(tagName) {
-            const tag = this.getTag(tagName);
-            return tag ? tag.name : tagName;
-        },
-        goToTag(tagName) {
-            const tag = this.getTag(tagName);
-            if (tag) {
-                this.$router.push(`/tags/${tag.id}`);
-            } else {
-                console.warn(`Tag not found: ${tagName}`);
-            }
-        }
     },
 };

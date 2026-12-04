@@ -1,3 +1,5 @@
+import { validatePackData } from '../js/packs.mjs';
+
 const textEncoder = new TextEncoder();
 const maxFileSize = 180_000;
 
@@ -43,6 +45,11 @@ function isValidAchievementData(value) {
                 return !Array.isArray(rule.levels) || rule.levels.length === 0 || rule.levels.length > 300 ||
                     rule.levels.some((level) => typeof level !== 'string' || !level.trim() || level.length > 100) ||
                     new Set(rule.levels.map((level) => level.trim().toLowerCase())).size !== rule.levels.length;
+            }
+            if (rule.type === 'completed_packs') {
+                return !Array.isArray(rule.packs) || rule.packs.length === 0 || rule.packs.length > 100 ||
+                    rule.packs.some((pack) => typeof pack !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,59}$/.test(pack)) ||
+                    new Set(rule.packs).size !== rule.packs.length;
             }
             if (rule.type === 'completed_top') {
                 return !Number.isSafeInteger(rule.threshold) || rule.threshold < 1 || rule.threshold > 300 ||
@@ -171,10 +178,11 @@ function parseAllowedFile(file) {
     const isChangelog = file.path === 'data/_changelog.json';
     const isSiteConfig = file.path === 'data/_site_config.json';
     const isAchievements = file.path === 'data/_achievements.json';
+    const isPacks = file.path === 'data/_packs.json';
     const isLevel = /^data\/[A-Za-z0-9][A-Za-z0-9 _'-]{0,99}\.json$/.test(file.path);
     const isRun = /^data\/runs\/[A-Za-z0-9][A-Za-z0-9 _'-]{0,99}\.json$/.test(file.path);
-    if (!isList && !isRunsList && !isChangelog && !isSiteConfig && !isAchievements && !isLevel && !isRun) {
-        throw new Error('Only level, verification, changelog, site settings, achievement, and index JSON files can be changed.');
+    if (!isList && !isRunsList && !isChangelog && !isSiteConfig && !isAchievements && !isPacks && !isLevel && !isRun) {
+        throw new Error('Only level, verification, changelog, site settings, achievement, pack, and index JSON files can be changed.');
     }
     if (textEncoder.encode(file.content).length > maxFileSize) throw new Error('A JSON file exceeds the 180 KB limit.');
 
@@ -209,10 +217,22 @@ function parseAllowedFile(file) {
         if (!isValidAchievementData(parsed)) {
             throw new Error('Achievement data must contain valid definitions and player awards.');
         }
-    } else if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object' ||
-        typeof parsed.name !== 'string' || !Array.isArray(parsed.records) ||
-        (isRun && !Number.isSafeInteger(parsed.id))) {
-        throw new Error(`${file.path} must be a level or verification object with a name and records array.`);
+    } else if (isPacks) {
+        if (!validatePackData(parsed)) {
+            throw new Error('Pack data must contain valid pack definitions.');
+        }
+    } else {
+        if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object' ||
+            typeof parsed.name !== 'string' || !Array.isArray(parsed.records) ||
+            (isRun && !Number.isSafeInteger(parsed.id))) {
+            throw new Error(`${file.path} must be a level or verification object with a name and records array.`);
+        }
+        if (!isRun && parsed.packs !== undefined &&
+            (!Array.isArray(parsed.packs) || parsed.packs.length > 100 ||
+                parsed.packs.some((pack) => typeof pack !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,59}$/.test(pack)) ||
+                new Set(parsed.packs).size !== parsed.packs.length)) {
+            throw new Error(`${file.path} must contain a valid list of pack IDs.`);
+        }
     }
 
     return file;
@@ -238,7 +258,7 @@ async function githubRequest(url, env, options = {}) {
     return body;
 }
 
-async function saveFiles(files, deletePaths, expectedIndexes, expectedChangelog, expectedAchievements, env) {
+async function saveFiles(files, deletePaths, expectedIndexes, expectedChangelog, expectedAchievements, expectedPacks, env) {
     if (!env.GITHUB_TOKEN) throw new Error('The records service is missing its GitHub token.');
     const [owner, repository] = (env.GITHUB_REPOSITORY || '').split('/');
     if (!owner || !repository || !env.GITHUB_BRANCH) throw new Error('The GitHub repository is not configured.');
@@ -311,6 +331,20 @@ async function saveFiles(files, deletePaths, expectedIndexes, expectedChangelog,
         ));
         if (JSON.stringify(latestAchievements) !== JSON.stringify(expectedAchievements)) {
             const error = new Error('The achievement data changed while it was being edited.');
+            error.status = 422;
+            throw error;
+        }
+    }
+    if (expectedPacks) {
+        const latestPacksResponse = await githubRequest(
+            `${api}/contents/data/_packs.json?ref=${branch}`,
+            env,
+        );
+        const latestPacks = JSON.parse(new TextDecoder().decode(
+            Uint8Array.from(atob(latestPacksResponse.content.replace(/\n/g, '')), (character) => character.charCodeAt(0)),
+        ));
+        if (JSON.stringify(latestPacks) !== JSON.stringify(expectedPacks)) {
+            const error = new Error('The pack data changed while it was being edited.');
             error.status = 422;
             throw error;
         }
@@ -491,11 +525,18 @@ export default {
             if (expectedAchievements !== undefined && !isValidAchievementData(expectedAchievements)) {
                 return jsonResponse({ error: 'The expected achievement data is invalid.' }, 400, corsHeaders);
             }
+            const expectedPacks = body.expectedPacks;
+            if (expectedPacks !== undefined && !validatePackData(expectedPacks)) {
+                return jsonResponse({ error: 'The expected pack data is invalid.' }, 400, corsHeaders);
+            }
             if (expectedChangelog && !body.files.some((file) => file.path === 'data/_changelog.json')) {
                 return jsonResponse({ error: 'An expected changelog requires an updated changelog file.' }, 400, corsHeaders);
             }
             if (expectedAchievements && !body.files.some((file) => file.path === 'data/_achievements.json')) {
                 return jsonResponse({ error: 'Expected achievement data requires an updated achievement file.' }, 400, corsHeaders);
+            }
+            if (expectedPacks && !body.files.some((file) => file.path === 'data/_packs.json')) {
+                return jsonResponse({ error: 'Expected pack data requires an updated pack file.' }, 400, corsHeaders);
             }
 
             try {
@@ -525,7 +566,7 @@ export default {
                         return jsonResponse({ error: 'An expected index requires an updated index file.' }, 400, corsHeaders);
                     }
                 }
-                const commit = await saveFiles(files, deletePaths, expectedIndexes, expectedChangelog, expectedAchievements, env);
+                const commit = await saveFiles(files, deletePaths, expectedIndexes, expectedChangelog, expectedAchievements, expectedPacks, env);
                 return jsonResponse({ commit }, 200, corsHeaders);
             } catch (error) {
                 const status = error.status === 422 ? 409 : error.status ? 502 : 400;

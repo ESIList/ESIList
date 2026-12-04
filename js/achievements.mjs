@@ -4,6 +4,7 @@ export const achievementRuleTypes = [
     { id: 'points', label: 'Level points (before achievements)' },
     { id: 'rank', label: 'Base leaderboard rank (top N)' },
     { id: 'completed_levels', label: 'Complete selected levels' },
+    { id: 'completed_packs', label: 'Complete selected packs' },
     { id: 'completed_top', label: 'Complete a number of levels in the top N' },
     { id: 'completed_all_top', label: 'Complete all levels in the top N' },
 ];
@@ -17,7 +18,7 @@ export function normalizeAchievementPlayer(name) {
     return String(name || '').trim().toLowerCase();
 }
 
-function meetsAchievementRule(rule, completedEvents, completedCount, verifiedCount, leaderboardPoints, rank, totalLevels) {
+function meetsAchievementRule(rule, completedEvents, completedCount, verifiedCount, leaderboardPoints, rank, totalLevels, packProgress) {
     if (rule.type === 'completed') return completedCount >= rule.threshold;
     if (rule.type === 'verified') return verifiedCount >= rule.threshold;
     if (rule.type === 'points') return leaderboardPoints >= rule.threshold;
@@ -25,6 +26,11 @@ function meetsAchievementRule(rule, completedEvents, completedCount, verifiedCou
     if (rule.type === 'completed_levels') {
         const completedNames = new Set(completedEvents.map((event) => normalizeAchievementPlayer(event.level)));
         return rule.levels.every((level) => completedNames.has(normalizeAchievementPlayer(level)));
+    }
+    if (rule.type === 'completed_packs') {
+        return rule.packs.every((packId) =>
+            packProgress.some((pack) => pack.id === packId && pack.earned),
+        );
     }
     if (rule.type === 'completed_top') {
         const completedInTop = completedEvents.filter((event) => {
@@ -56,6 +62,7 @@ export function calculatePlayerAchievements(data, player, rank, totalLevels = 0)
     ];
     const completedCount = completedEvents.length;
     const verifiedCount = Array.isArray(player.verified) ? player.verified.length : 0;
+    const packProgress = Array.isArray(player.packProgress) ? player.packProgress : [];
     const rawLeaderboardPoints = Number(player.levelPoints ?? player.total);
     const leaderboardPoints = Number.isFinite(rawLeaderboardPoints) ? rawLeaderboardPoints : 0;
     const achievements = data.achievements.flatMap((achievement) => {
@@ -66,7 +73,7 @@ export function calculatePlayerAchievements(data, player, rank, totalLevels = 0)
         const rules = getAchievementRules(achievement);
         const automatic = rules.length > 0 &&
             rules.every((rule) =>
-                meetsAchievementRule(rule, completedEvents, completedCount, verifiedCount, leaderboardPoints, rank, totalLevels),
+                meetsAchievementRule(rule, completedEvents, completedCount, verifiedCount, leaderboardPoints, rank, totalLevels, packProgress),
             );
         const earned = override ? override.granted : automatic;
         return earned ? [{ ...achievement, source: override ? 'admin' : 'automatic' }] : [];
@@ -134,6 +141,11 @@ export function validateAchievementData(data) {
                 return !Array.isArray(rule.levels) || rule.levels.length === 0 || rule.levels.length > 300 ||
                     rule.levels.some((level) => typeof level !== 'string' || !level.trim() || level.length > 100) ||
                     new Set(rule.levels.map(normalizeAchievementPlayer)).size !== rule.levels.length;
+            }
+            if (rule.type === 'completed_packs') {
+                return !Array.isArray(rule.packs) || rule.packs.length === 0 || rule.packs.length > 100 ||
+                    rule.packs.some((pack) => typeof pack !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,59}$/.test(pack)) ||
+                    new Set(rule.packs).size !== rule.packs.length;
             }
             if (rule.type === 'completed_top') {
                 return !Number.isSafeInteger(rule.threshold) || rule.threshold < 1 || rule.threshold > 300 ||

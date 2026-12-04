@@ -1,5 +1,6 @@
 import { calculateLeaderboard } from './scoring.mjs';
 import { applyAchievementPoints, validateAchievementData } from './achievements.mjs';
+import { applyPackProgress, validatePackData } from './packs.mjs';
 
 const dir = '/data';
 
@@ -86,6 +87,19 @@ export async function fetchAchievements() {
     }
 }
 
+export async function fetchPacks() {
+    try {
+        const response = await fetch(`${dir}/_packs.json`, { cache: 'no-store' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const packData = await response.json();
+        if (!validatePackData(packData)) throw new Error('Invalid pack data.');
+        return packData;
+    } catch (error) {
+        console.error('Failed to load packs.', error);
+        return null;
+    }
+}
+
 export async function fetchPlayerHistory(playerName) {
     try {
         const snapshotsResult = await fetch(`${dir}/_point_snapshots.json`);
@@ -102,12 +116,14 @@ export async function fetchPlayerHistory(playerName) {
     }
 }
 
-export async function fetchLeaderboard(levelList, achievementData) {
+export async function fetchLeaderboard(levelList, achievementData, packData) {
     const list = levelList || await fetchList();
     const achievements = achievementData === undefined
         ? await fetchAchievements()
         : achievementData;
+    const packs = packData === undefined ? await fetchPacks() : packData;
     if (!achievements) throw new Error('Achievement data could not be loaded.');
+    if (!packs) throw new Error('Pack data could not be loaded.');
 
     const errs = [];
     const levels = list.map(([level, err], rank) => {
@@ -118,11 +134,12 @@ export async function fetchLeaderboard(levelList, achievementData) {
         return { ...level, rank: rank + 1 };
     });
 
-    const res = applyAchievementPoints(
+    const withPackProgress = applyPackProgress(
         calculateLeaderboard(levels, list.length),
-        achievements,
-        list.length,
+        levels,
+        packs,
     );
+    const res = applyAchievementPoints(withPackProgress, achievements, list.length);
 
     const allLevels = levels
         .filter(Boolean)
@@ -131,7 +148,7 @@ export async function fetchLeaderboard(levelList, achievementData) {
             level: level.name,
             rank: level.rank,
             link: level.verification || '#',
-            tags: level.tags || [],
+            packs: level.packs || [],
             filters: level.filters || [],
             score: 0,
             percentToQualify: level.percentToQualify,
@@ -140,5 +157,5 @@ export async function fetchLeaderboard(levelList, achievementData) {
             records: Array.isArray(level.records) ? level.records : [],
         }));
 
-    return [res, errs, allLevels, list.length];
+    return [res, errs, allLevels, list.length, packs];
 }

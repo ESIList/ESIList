@@ -22,7 +22,7 @@ const reservedLevelSlugs = new Set([
     'achievements',
     'roulette',
     'changelog',
-    'tags',
+    'packs',
     'records',
 ]);
 

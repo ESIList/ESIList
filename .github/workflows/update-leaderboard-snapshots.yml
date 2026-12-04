@@ -7,6 +7,7 @@ on:
       - '!data/_*.json'
       - 'data/_list.json'
       - 'data/_achievements.json'
+      - 'data/_packs.json'
   repository_dispatch:
     types:
       - update-leaderboard-snapshots
