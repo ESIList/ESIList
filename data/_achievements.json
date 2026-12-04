@@ -10,6 +10,21 @@
                 "type": "completed",
                 "threshold": 10
             }
+        },
+        {
+            "id": "wasuretapack",
+            "name": "RETA",
+            "description": "Beat the Wasureta Easy Pack",
+            "icon": "🤢",
+            "points": 25,
+            "rules": [
+                {
+                    "type": "completed_packs",
+                    "packs": [
+                        "wasureta_easy"
+                    ]
+                }
+            ]
         }
     ],
     "awards": []
