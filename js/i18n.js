@@ -35,6 +35,7 @@ const spanish = {
     "Search levels": "Buscar niveles",
     "Select every level that belongs to this pack, then save the assignments together.": "Selecciona todos los niveles que pertenecen a este pack y guarda las asignaciones juntas.",
     "Pack levels": "Niveles del pack",
+    "Select the levels that belong to this pack.": "Selecciona los niveles que pertenecen a este pack.",
     "No levels match this search.": "Ningún nivel coincide con esta búsqueda.",
     "Save pack assignments": "Guardar asignaciones del pack",
     "Cannot save pack assignments while some level files are unavailable.": "No se pueden guardar las asignaciones mientras haya archivos de niveles no disponibles.",

@@ -289,8 +289,7 @@
 }
 
 .admin-pack-catalog,
-.admin-pack-editor,
-.admin-pack-assignment {
+.admin-pack-editor {
     display: grid;
     min-width: 0;
     gap: 0.8rem;
@@ -340,8 +339,7 @@
     gap: 0.45rem;
 }
 
-.admin-pack-editor label,
-.admin-pack-assignment-controls label {
+.admin-pack-editor label {
     display: grid;
     min-width: 0;
     gap: 0.35rem;
@@ -349,10 +347,8 @@
     font-weight: 700;
 }
 
-.admin-pack-editor input:not([type="color"]),
-.admin-pack-editor textarea,
-.admin-pack-assignment-controls input,
-.admin-pack-assignment-controls select {
+.admin-pack-editor input:not([type="color"]):not([type="checkbox"]),
+.admin-pack-editor textarea {
     width: 100%;
     min-height: 2.5rem;
     padding: 0.5rem 0.65rem;
@@ -365,6 +361,16 @@
 
 .admin-pack-editor textarea {
     resize: vertical;
+}
+
+.admin-pack-level-selection {
+    display: grid;
+    min-width: 0;
+    gap: 0.65rem;
+}
+
+.admin-pack-level-selection .admin-pack-level-option {
+    font-weight: 500;
 }
 
 .admin-pack-color-field input {
@@ -413,16 +419,6 @@
 .admin-pack-empty {
     padding: 0.5rem;
     opacity: 0.7;
-}
-
-.admin-pack-assignment {
-    margin-top: 1rem;
-}
-
-.admin-pack-assignment-controls {
-    display: grid;
-    grid-template-columns: minmax(10rem, 0.7fr) minmax(0, 1.3fr);
-    gap: 0.8rem;
 }
 
 .admin-pack-level-picker {
@@ -476,12 +472,6 @@
     }
 
     .admin-pack-layout {
-        grid-template-columns: 1fr;
-    }
-}
-
-@media (max-width: 520px) {
-    .admin-pack-assignment-controls {
         grid-template-columns: 1fr;
     }
 }

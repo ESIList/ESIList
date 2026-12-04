@@ -290,45 +290,33 @@ export default {
                                     {{ $t('Pack color') }}
                                     <input v-model="packDraft.color" type="color" :disabled="busy">
                                 </label>
+                                <section class="admin-pack-level-selection">
+                                    <div class="admin-pack-section-heading">
+                                        <div>
+                                            <h3>{{ $t('Pack levels') }}</h3>
+                                            <p>{{ $t('Select the levels that belong to this pack.') }}</p>
+                                        </div>
+                                        <span>{{ selectedPackLevelPaths.length }} {{ $t('selected') }}</span>
+                                    </div>
+                                    <label>
+                                        {{ $t('Search levels') }}
+                                        <input v-model.trim="membershipSearch" type="search" :disabled="busy">
+                                    </label>
+                                    <div class="admin-pack-level-picker" role="group" :aria-label="$t('Pack levels')">
+                                        <label v-for="level in packMembershipLevels" :key="level.path" class="admin-pack-level-option">
+                                            <input v-model="selectedPackLevelPaths" type="checkbox" :value="level.path" :disabled="busy || level.unavailable">
+                                            <span class="admin-pack-level-rank">#{{ level.rank }}</span>
+                                            <span>{{ level.name }}</span>
+                                        </label>
+                                        <p v-if="!packMembershipLevels.length" class="admin-records-hint">{{ $t('No levels match this search.') }}</p>
+                                    </div>
+                                </section>
                                 <div class="admin-pack-editor-actions">
                                     <button class="admin-records-button" type="submit" :disabled="busy || !packDataLoaded">{{ $t(packEditingId ? 'Save pack' : 'Create pack') }}</button>
                                     <button v-if="packEditingId" class="admin-records-button admin-records-button-secondary" type="button" @click="cancelPackEdit" :disabled="busy">{{ $t('Cancel') }}</button>
                                 </div>
                             </form>
                         </div>
-
-                        <section class="admin-pack-assignment">
-                            <div class="admin-pack-section-heading">
-                                <div>
-                                    <h2>{{ $t('Pack membership') }}</h2>
-                                    <p>{{ $t('Choose which levels belong to each pack.') }}</p>
-                                </div>
-                                <span>{{ selectedPackLevelPaths.length }} {{ $t('selected') }}</span>
-                            </div>
-                            <div class="admin-pack-assignment-controls">
-                                <label>
-                                    {{ $t('Pack') }}
-                                    <select v-model="selectedPackForMembershipId" @change="loadPackMembership" :disabled="busy || !packData.packs.length">
-                                        <option v-for="pack in packData.packs" :key="pack.id" :value="pack.id">{{ pack.name }}</option>
-                                    </select>
-                                </label>
-                                <label>
-                                    {{ $t('Search levels') }}
-                                    <input v-model.trim="membershipSearch" type="search" :disabled="busy">
-                                </label>
-                            </div>
-                            <div class="admin-pack-level-picker" role="group" :aria-label="$t('Pack levels')">
-                                <label v-for="level in packMembershipLevels" :key="level.path" class="admin-pack-level-option">
-                                    <input v-model="selectedPackLevelPaths" type="checkbox" :value="level.path" :disabled="busy || level.unavailable">
-                                    <span class="admin-pack-level-rank">#{{ level.rank }}</span>
-                                    <span>{{ level.name }}</span>
-                                </label>
-                                <p v-if="!packMembershipLevels.length" class="admin-records-hint">{{ $t('No levels match this search.') }}</p>
-                            </div>
-                            <button class="admin-records-button" type="button" @click="savePackMembership" :disabled="busy || !selectedPackForMembershipId || !packDataLoaded">
-                                {{ $t('Save pack assignments') }}
-                            </button>
-                        </section>
                     </section>
                     <section v-else-if="selectedCategory === 'achievements'" class="admin-records-achievements">
                         <div class="admin-records-achievement-columns">
@@ -774,7 +762,6 @@ export default {
         packDataLoaded: false,
         packDraft: emptyPack(),
         packEditingId: '',
-        selectedPackForMembershipId: '',
         selectedPackLevelPaths: [],
         membershipSearch: '',
         runForm: emptyRun(),
@@ -954,8 +941,6 @@ export default {
             if (packs) {
                 this.packData = packs;
                 this.packDataLoaded = true;
-                this.selectedPackForMembershipId = packs.packs[0]?.id || '';
-                this.loadPackMembership();
             } else {
                 this.error = this.$t('Could not load pack data.');
             }
@@ -1065,10 +1050,6 @@ export default {
                 if (!packs) throw new Error(this.$t('Could not load pack data.'));
                 this.packData = packs;
                 this.packDataLoaded = true;
-                if (!packs.packs.some((pack) => pack.id === this.selectedPackForMembershipId)) {
-                    this.selectedPackForMembershipId = packs.packs[0]?.id || '';
-                }
-                this.loadPackMembership();
             } catch (error) {
                 this.packDataLoaded = false;
                 this.error = error.message || this.$t('Could not load pack data.');
@@ -1076,89 +1057,38 @@ export default {
                 this.busy = false;
             }
         },
-        loadPackMembership() {
-            const pack = this.packData.packs.find((item) => item.id === this.selectedPackForMembershipId);
-            if (!pack) {
-                this.selectedPackLevelPaths = [];
-                return;
-            }
-            this.selectedPackLevelPaths = this.levelEntries
-                .filter((level) =>
-                    Array.isArray(level.packs) && level.packs.some((id) =>
-                        normalizePackValue(id) === normalizePackValue(pack.id),
-                    ),
-                )
-                .map(({ path }) => path);
-        },
-        async savePackMembership() {
-            const pack = this.packData.packs.find((item) => item.id === this.selectedPackForMembershipId);
-            if (!pack) return;
-            if (this.levelEntries.some((level) => level.unavailable)) {
-                this.error = this.$t('Cannot save pack assignments while some level files are unavailable.');
-                this.success = '';
-                return;
-            }
+        async savePackLevelAssignments(pack) {
+            const selectedPaths = new Set(this.selectedPackLevelPaths);
+            const files = [];
+            const updatedEntries = this.levelEntries.map((level) => {
+                const existingPacks = Array.isArray(level.packs) ? level.packs : [];
+                const shouldBeAssigned = selectedPaths.has(level.path);
+                const updatedPacks = existingPacks.filter((id) =>
+                    normalizePackValue(id) !== normalizePackValue(pack.id),
+                );
+                if (shouldBeAssigned) updatedPacks.push(pack.id);
+                if (JSON.stringify(existingPacks) === JSON.stringify(updatedPacks)) return level;
+                const updated = { ...level, packs: updatedPacks };
+                files.push({
+                    path: `data/${level.path}.json`,
+                    content: levelFileContent(updated),
+                });
+                return updated;
+            });
+            if (!files.length) return;
 
-            this.busy = true;
-            this.error = '';
-            this.success = '';
-            try {
-                const selectedPaths = new Set(this.selectedPackLevelPaths);
-                const files = [];
-                const updatedEntries = this.levelEntries.map((level) => {
-                    const existingPacks = Array.isArray(level.packs) ? level.packs : [];
-                    const shouldBeAssigned = selectedPaths.has(level.path);
-                    const updatedPacks = existingPacks.filter((id) =>
-                        normalizePackValue(id) !== normalizePackValue(pack.id),
-                    );
-                    if (shouldBeAssigned) updatedPacks.push(pack.id);
-                    const packsChanged = JSON.stringify(existingPacks) !== JSON.stringify(updatedPacks);
-                    if (!packsChanged) return level;
-                    const updated = { ...level, packs: updatedPacks };
-                    files.push({
-                        path: `data/${level.path}.json`,
-                        content: levelFileContent(updated),
-                    });
-                    return updated;
-                });
-                if (!files.length) {
-                    this.success = this.$t('Pack assignments are already up to date.');
-                    return;
-                }
-                files.unshift({
-                    path: 'data/_list.json',
-                    content: JSON.stringify(this.levels, null, 4),
-                });
-                await this.request('/api/files', {
-                    method: 'POST',
-                    body: JSON.stringify({
-                        files,
-                        expectedList: this.levels,
-                    }),
-                });
-                this.levelEntries = updatedEntries;
-                this.success = this.$t('Pack assignments saved.');
-            } catch (error) {
-                this.error = error.message;
-            } finally {
-                this.busy = false;
-            }
-        },
-        async savePackData(updated) {
-            if (!this.packDataLoaded) throw new Error(this.$t('Could not load pack data.'));
-            if (!validatePackData(updated)) throw new Error(this.$t('Pack data is invalid.'));
+            files.unshift({
+                path: 'data/_list.json',
+                content: JSON.stringify(this.levels, null, 4),
+            });
             await this.request('/api/files', {
                 method: 'POST',
                 body: JSON.stringify({
-                    files: [{
-                        path: 'data/_packs.json',
-                        content: JSON.stringify(updated, null, 4),
-                    }],
-                    expectedPacks: this.packData,
+                    files,
+                    expectedList: this.levels,
                 }),
             });
-            this.packData = updated;
-            this.success = this.$t('Pack changes saved.');
+            this.levelEntries = updatedEntries;
         },
         async savePack() {
             this.busy = true;
@@ -1187,13 +1117,17 @@ export default {
                     !/^#[0-9a-f]{6}$/i.test(pack.color)) {
                     throw new Error(this.$t('Complete the pack fields with valid values.'));
                 }
+                if (this.levelEntries.some((level) => level.unavailable)) {
+                    throw new Error(this.$t('Cannot save pack assignments while some level files are unavailable.'));
+                }
                 const packs = this.packEditingId
                     ? this.packData.packs.map((item) => item.id === this.packEditingId ? pack : item)
                     : [...this.packData.packs, pack];
                 await this.savePackData({ ...this.packData, packs });
-                this.selectedPackForMembershipId = id;
-                this.loadPackMembership();
+                this.packEditingId = id;
+                await this.savePackLevelAssignments(pack);
                 this.cancelPackEdit();
+                this.success = this.$t('Pack changes saved.');
             } catch (error) {
                 this.error = error.message;
                 this.success = '';
@@ -1201,15 +1135,35 @@ export default {
                 this.busy = false;
             }
         },
+        async savePackData(updated) {
+            if (!this.packDataLoaded) throw new Error(this.$t('Could not load pack data.'));
+            if (!validatePackData(updated)) throw new Error(this.$t('Pack data is invalid.'));
+            await this.request('/api/files', {
+                method: 'POST',
+                body: JSON.stringify({
+                    files: [{
+                        path: 'data/_packs.json',
+                        content: JSON.stringify(updated, null, 4),
+                    }],
+                    expectedPacks: this.packData,
+                }),
+            });
+            this.packData = updated;
+            this.success = this.$t('Pack changes saved.');
+        },
         editPack(pack) {
             this.packDraft = { ...pack };
             this.packEditingId = pack.id;
+            this.selectedPackLevelPaths = this.packLevelEntries(pack).map(({ path }) => path);
+            this.membershipSearch = '';
             this.error = '';
             this.success = '';
         },
         cancelPackEdit() {
             this.packDraft = emptyPack();
             this.packEditingId = '';
+            this.selectedPackLevelPaths = [];
+            this.membershipSearch = '';
         },
         packLevelEntries(pack) {
             return this.levelEntries.filter((level) =>
@@ -1259,10 +1213,6 @@ export default {
                     ...this.packData,
                     packs: this.packData.packs.filter((item) => item.id !== pack.id),
                 });
-                if (this.selectedPackForMembershipId === pack.id) {
-                    this.selectedPackForMembershipId = this.packData.packs[0]?.id || '';
-                    this.loadPackMembership();
-                }
                 if (this.packEditingId === pack.id) this.cancelPackEdit();
             } catch (error) {
                 this.error = error.message;
