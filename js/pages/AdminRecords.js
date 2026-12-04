@@ -30,6 +30,7 @@ function emptyLevel(name = '') {
         percentToQualify: '100',
         positionHistory: [],
         records: [],
+        packs: [],
     };
 }
 
@@ -617,13 +618,6 @@ export default {
                                     {{ $t('Verification video URL') }}
                                     <input v-model.trim="levelForm.verification" type="url" :disabled="busy">
                                 </label>
-                                <div v-if="packData.packs.length" class="admin-records-field-wide admin-records-pack-options" role="group" :aria-label="$t('Packs')">
-                                    <p class="admin-records-filter-heading">{{ $t('Packs') }} ({{ selectedPackIds.length }})</p>
-                                    <label v-for="pack in packData.packs" :key="pack.id" class="admin-records-filter-option">
-                                        <input v-model="selectedPackIds" type="checkbox" :value="pack.id" :disabled="busy">
-                                        <span>{{ pack.name }}</span>
-                                    </label>
-                                </div>
                                 <label class="admin-records-field-wide">
                                     {{ $t('Search filters') }}
                                     <input v-model.trim="filterSearch" type="search" :disabled="busy">
@@ -776,8 +770,6 @@ export default {
         filterSearch: '',
         selectedFilterIds: [],
         customFilters: [],
-        selectedPackIds: [],
-        unknownPackIds: [],
         packData: { packs: [] },
         packDataLoaded: false,
         packDraft: emptyPack(),
@@ -1026,8 +1018,6 @@ export default {
             this.levelForm = emptyLevel();
             this.runForm = emptyRun();
             this.isNewLevel = false;
-            this.selectedPackIds = [];
-            this.unknownPackIds = [];
             this.cancelPackEdit();
             this.searchQuery = '';
             this.error = '';
@@ -1598,14 +1588,7 @@ export default {
                     };
                 } else {
                     const filters = Array.isArray(level.filters) ? level.filters : [];
-                    const levelPacks = Array.isArray(level.packs) ? level.packs : [];
                     const knownFilterIds = new Set(this.filterOptions.map(({ id }) => id));
-                    const assignedPacks = this.packData.packs.filter((pack) =>
-                        levelPacks.some((id) => normalizePackValue(id) === normalizePackValue(pack.id)),
-                    );
-                    this.unknownPackIds = levelPacks.filter((id) =>
-                        !this.packData.packs.some((pack) => pack.id === id),
-                    );
                     this.levelForm = {
                         ...emptyLevel(level.name || this.selectedName),
                         id: level.id == null ? '' : String(level.id),
@@ -1616,6 +1599,7 @@ export default {
                         verificationDate: level.verificationDate || '',
                         verification: level.verification || '',
                         percentToQualify: String(level.percentToQualify ?? '100'),
+                        packs: Array.isArray(level.packs) ? [...level.packs] : [],
                         positionHistory: Array.isArray(level.positionHistory)
                             ? level.positionHistory.map((entry) => ({
                                 date: entry.date || '',
@@ -1629,7 +1613,6 @@ export default {
                     this.selectedFilterIds = filters
                         .map(normalizeFilterId)
                         .filter((filter) => knownFilterIds.has(filter));
-                    this.selectedPackIds = assignedPacks.map(({ id }) => id);
                     this.customFilters = filters
                         .filter((filter) => !knownFilterIds.has(normalizeFilterId(filter)))
                         .map(String)
@@ -1643,8 +1626,6 @@ export default {
                 this.levelForm = emptyLevel();
                 this.runForm = emptyRun();
                 this.selectedFilterIds = [];
-                this.selectedPackIds = [];
-                this.unknownPackIds = [];
                 this.customFilters = [];
                 this.filterSearch = '';
             } finally {
@@ -1688,8 +1669,6 @@ export default {
             this.selectedLevelPosition = this.newLevelRank;
             this.levelForm = emptyLevel(name);
             this.selectedFilterIds = [];
-            this.selectedPackIds = [];
-            this.unknownPackIds = [];
             this.customFilters = [];
             this.filterSearch = '';
             this.runForm = emptyRun();
@@ -1722,8 +1701,6 @@ export default {
             this.runForm = emptyRun(name);
             this.levelForm = emptyLevel();
             this.selectedFilterIds = [];
-            this.selectedPackIds = [];
-            this.unknownPackIds = [];
             this.customFilters = [];
             this.filterSearch = '';
         },
@@ -1912,12 +1889,7 @@ export default {
                     verifier: this.levelForm.verifier.trim(),
                     aredl: this.levelForm.aredl.trim(),
                     verificationDate: this.levelForm.verificationDate,
-                    packs: [
-                        ...this.unknownPackIds,
-                        ...this.packData.packs
-                            .filter((pack) => this.selectedPackIds.includes(pack.id))
-                            .map(({ id }) => id),
-                    ].filter((id, index, packs) => packs.indexOf(id) === index),
+                    packs: Array.isArray(this.levelForm.packs) ? [...this.levelForm.packs] : [],
                     filters: [
                         ...this.filterOptions
                             .filter(({ id }) => this.selectedFilterIds.includes(id))
