@@ -538,6 +538,7 @@ const spanish = {
 };
 
 export function translate(language, message, values = {}) {
+    if (typeof message !== 'string') return '';
     const translated = language === "es" ? spanish[message] ?? message : message;
     return translated.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? `{${key}}`);
 }

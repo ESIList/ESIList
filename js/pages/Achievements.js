@@ -8,6 +8,7 @@ const ruleDescriptions = {
     points: 'Reach {threshold} level points',
     rank: 'Reach the top {threshold} in the base leaderboard',
     completed_levels: 'Complete selected levels: {levels}',
+    completed_packs: 'Complete selected packs: {packs}',
     completed_top: 'Complete {threshold} levels within the top {top}',
     completed_all_top: 'Complete all levels in the top {threshold}',
 };
@@ -95,6 +96,7 @@ export default {
                 threshold: rule.threshold,
                 top: rule.top,
                 levels: (rule.levels || []).join(', '),
+                packs: (rule.packs || []).join(', '),
             })).join(` ${this.$t('and')} `);
         },
     },
