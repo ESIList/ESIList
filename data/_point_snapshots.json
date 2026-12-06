@@ -8472,9 +8472,9 @@
       "date": "2026-12-06",
       "players": {
         "cauri": {
-          "total": 6070.934,
+          "total": 6095.934,
           "levelPoints": 5970.934,
-          "achievementPoints": 100,
+          "achievementPoints": 125,
           "levelCount": 67,
           "levels": {
             "NOMAD": {
@@ -8976,9 +8976,9 @@
           }
         },
         "ExoRK28": {
-          "total": 1021.017,
+          "total": 1046.017,
           "levelPoints": 971.017,
-          "achievementPoints": 50,
+          "achievementPoints": 75,
           "levelCount": 18,
           "levels": {
             "QUANTUM PROCESSING": {
