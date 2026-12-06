@@ -16,7 +16,7 @@
         {
             "id": "wasuretapack",
             "name": "RETARD",
-            "description": "Beat the Wasureta Easy Pack",
+            "description": "Beat the Wasureta Easy Pack.",
             "icon": "🤢",
             "points": 25,
             "rules": [
