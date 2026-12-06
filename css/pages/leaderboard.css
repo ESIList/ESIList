@@ -162,6 +162,14 @@
     background-color: var(--color-background-hover);
     color: var(--color-on-background-hover);
 }
+.page-leaderboard .board .global-graph-row .user button {
+    min-width: 0;
+}
+.page-leaderboard .board .global-graph-row .user button span {
+    font-size: clamp(0.82rem, 1vw, 1rem);
+    line-height: 1.2;
+    overflow-wrap: normal;
+}
 .page-leaderboard .board .user.active button {
     background-color: var(--color-primary);
     color: var(--color-on-primary);
@@ -266,28 +274,73 @@
     font-size: 1.35rem;
     font-variant-numeric: tabular-nums;
 }
-.player-stat-grid {
+.player-summary-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.65rem;
 }
-.player-stat-grid > div {
+.player-summary-stat {
     display: grid;
-    gap: 0.35rem;
-    padding: 0.8rem 1rem;
+    align-content: center;
+    gap: 0.25rem;
+    min-width: 0;
+    min-height: 6rem;
+    padding: 0.85rem 1rem;
     border: 1px solid var(--color-background-hover);
     border-radius: 0.75rem;
-    background: var(--color-background);
+    background: var(--color-surface);
 }
-.player-stat-grid strong {
-    font-size: 1.25rem;
+.player-summary-stat > span,
+.player-summary-highlights article > span {
+    color: var(--color-on-background);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    opacity: 0.7;
+    text-transform: uppercase;
+}
+.player-summary-stat > strong {
+    color: var(--profile-accent, var(--color-primary));
+    font-size: 1.55rem;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
 }
-.player-stat-grid small {
+.player-summary-stat > p {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--color-on-background);
+    font-size: 0.78rem;
+    opacity: 0.72;
+}
+.player-summary-highlights {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: hidden;
+    border: 1px solid var(--color-background-hover);
+    border-radius: 0.75rem;
+    background: var(--color-surface);
+}
+.player-summary-highlights article {
+    display: grid;
+    align-content: center;
+    gap: 0.25rem;
+    min-width: 0;
+    padding: 0.75rem 1rem;
+}
+.player-summary-highlights article + article {
+    border-left: 1px solid var(--color-background-hover);
+}
+.player-summary-highlights article > strong {
+    overflow-wrap: anywhere;
+    font-size: 0.9rem;
+}
+.player-summary-highlights article > small {
     color: var(--color-on-background);
     font-size: 0.75rem;
-    opacity: 0.72;
+    opacity: 0.68;
 }
 .player-profile-disclosure {
     display: grid;
@@ -545,7 +598,7 @@
     }
 
     .player-profile-card {
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) auto;
         gap: 0.75rem;
         padding: 1rem;
     }
@@ -557,23 +610,32 @@
     }
 
     .player-total-card {
-        grid-column: 1 / -1;
         grid-template-columns: 1fr auto;
         align-items: center;
         text-align: start;
     }
 
-    .player-stat-grid {
+    .player-summary-grid {
         gap: 0.45rem;
     }
 
-    .player-stat-grid > div {
+    .player-summary-stat {
+        min-height: 5.25rem;
         padding: 0.65rem 0.55rem;
     }
 
-    .player-stat-grid span {
-        font-size: 0.68rem;
+    .player-summary-stat > span,
+    .player-summary-highlights article > span {
+        font-size: 0.64rem;
         overflow-wrap: anywhere;
+    }
+
+    .player-summary-stat > strong {
+        font-size: 1.3rem;
+    }
+
+    .player-summary-highlights article {
+        padding: 0.65rem 0.55rem;
     }
 
     .global-overview-heading {
@@ -655,6 +717,25 @@
     .graph-container canvas,
     .global-graph-container canvas {
         max-width: 100%;
+    }
+}
+
+@media screen and (max-width: 480px) {
+    .player-profile-card {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .player-total-card {
+        grid-template-columns: 1fr auto;
+    }
+
+    .player-summary-highlights {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .player-summary-highlights article + article {
+        border-top: 1px solid var(--color-background-hover);
+        border-left: 0;
     }
 }
 

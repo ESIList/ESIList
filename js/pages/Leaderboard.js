@@ -85,7 +85,7 @@ export default {
                 <div class="board-container">
                     <table class="board">
                         <!-- Global Graph Button (styled like a player row) -->
-                        <tr v-if="hasHistoryData">
+                        <tr v-if="hasHistoryData" class="global-graph-row">
                             <td class="rank"><p class="type-label-lg">📊</p></td>
                             <td class="total"><p class="type-label-lg">{{ $t('GRAPH') }}</p></td>
                             <td class="user" :class="{ 'active': showingGlobalGraph }">
@@ -159,32 +159,31 @@ export default {
                             </div>
                         </section>
 
-                        <div class="player-stat-grid">
-                            <div>
-                                <span>{{ $t('Total levels completed') }}</span>
+                        <div class="player-summary-grid">
+                            <section class="player-summary-stat">
+                                <span>{{ $t('Levels completed') }}</span>
                                 <strong>{{ completedLevelCount }}</strong>
-                            </div>
-                            <div>
-                                <span>{{ $t('Verified levels') }}</span>
-                                <strong>{{ entry.verified.length }}</strong>
-                            </div>
-                            <div>
-                                <span>{{ $t('Completed levels') }}</span>
-                                <strong>{{ entry.completed.length }}</strong>
-                            </div>
-                            <div>
+                                <p>
+                                    <span>{{ entry.verified.length }} {{ $t('Verified') }}</span>
+                                    <span aria-hidden="true">·</span>
+                                    <span>{{ entry.completed.length }} {{ $t('Completed') }}</span>
+                                </p>
+                            </section>
+                            <section class="player-summary-stat">
                                 <span>{{ $t('Achievement points') }}</span>
                                 <strong>{{ localize(entry.achievementPoints) }}</strong>
-                            </div>
-                            <div v-if="latestRecord">
-                                <span>{{ $t('Latest record') }}</span>
-                                <strong>{{ latestRecord.level }}</strong>
-                                <small>{{ formatLeaderboardDate(latestRecord.date) }}</small>
-                            </div>
-                            <div v-if="hardestCompletedLevel">
-                                <span>{{ $t('Hardest completed level') }}</span>
-                                <strong>#{{ hardestCompletedLevel.rank }} {{ hardestCompletedLevel.level }}</strong>
-                            </div>
+                            </section>
+                            <section v-if="latestRecord || hardestCompletedLevel" class="player-summary-highlights">
+                                <article v-if="latestRecord">
+                                    <span>{{ $t('Latest record') }}</span>
+                                    <strong>{{ latestRecord.level }}</strong>
+                                    <small>{{ formatLeaderboardDate(latestRecord.date) }}</small>
+                                </article>
+                                <article v-if="hardestCompletedLevel">
+                                    <span>{{ $t('Hardest completed level') }}</span>
+                                    <strong>#{{ hardestCompletedLevel.rank }} {{ hardestCompletedLevel.level }}</strong>
+                                </article>
+                            </section>
                         </div>
 
                         <div class="graph-container" v-if="entry.total > 0 && pointsOverTime.length > 0">
@@ -581,16 +580,21 @@ export default {
             this.activeBrowserGroup = 'recommendations';
         },
         showingGlobalGraph(newVal) {
-            if (newVal) {
-                this.$nextTick(this.renderGlobalChart);
-            } else {
-                this.$nextTick(this.renderChart);
-            }
+            this.$nextTick(() => {
+                const playerContainer = document.querySelector('.page-leaderboard .player-container');
+                if (playerContainer) playerContainer.scrollTop = 0;
+                if (newVal) this.renderGlobalChart();
+                else this.renderChart();
+            });
         },
 
         selected() {
             if (!this.showingGlobalGraph) {
-                this.$nextTick(this.renderChart);
+                this.$nextTick(() => {
+                    const playerContainer = document.querySelector('.page-leaderboard .player-container');
+                    if (playerContainer) playerContainer.scrollTop = 0;
+                    this.renderChart();
+                });
             }
         },
 
