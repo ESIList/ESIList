@@ -55,6 +55,21 @@
                     ]
                 }
             ]
+        },
+        {
+            "id": "trilogy",
+            "name": "THE TRILOGY",
+            "description": "Beat the famous Apocalyptic Trilogy.",
+            "icon": "🩸",
+            "points": 25,
+            "rules": [
+                {
+                    "type": "completed_packs",
+                    "packs": [
+                        "trilogy"
+                    ]
+                }
+            ]
         }
     ],
     "awards": []
