@@ -5,6 +5,12 @@
             "name": "Wasureta Easy Pack",
             "description": "Levels that follow Wasureta style gameplay and deco, but significantly easier.",
             "color": "#EA00FF"
+        },
+        {
+            "id": "sonic_wave",
+            "name": "Sonic Wave Pack",
+            "description": "Levels that are remakes of Sonic Wave, including itself.",
+            "color": "#5087FF"
         }
     ]
 }
