@@ -31,7 +31,7 @@
         {
             "id": "sonicpack",
             "name": "SONIC SPEED",
-            "description": "Beat the Sonic Series Pack",
+            "description": "Beat the Sonic Series Pack.",
             "icon": "⚡",
             "points": 20,
             "rules": [
