@@ -47,7 +47,14 @@
             "description": "Beat the Sonic Wave Pack",
             "icon": "🌊",
             "points": 50,
-            "rules": []
+            "rules": [
+                {
+                    "type": "completed_packs",
+                    "packs": [
+                        "sonic_wave"
+                    ]
+                }
+            ]
         }
     ],
     "awards": []
