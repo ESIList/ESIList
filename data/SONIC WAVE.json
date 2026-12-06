@@ -40,5 +40,8 @@
             "percent": 85,
             "hz": 240
         }
+    ],
+    "packs": [
+        "sonic_wave"
     ]
 }
