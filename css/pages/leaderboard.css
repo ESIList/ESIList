@@ -131,11 +131,6 @@
     text-align: end;
     font-variant-numeric: tabular-nums;
 }
-.player-total-card small {
-    color: var(--color-on-background);
-    font-size: 0.75rem;
-    opacity: 0.75;
-}
 .page-leaderboard .board .total p {
     color: var(--color-primary);
     font-weight: 700;
@@ -209,7 +204,7 @@
 }
 .player-profile-card {
     display: grid;
-    grid-template-columns: 3.75rem minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 1rem;
     padding: 1.25rem;
@@ -218,18 +213,6 @@
     background: var(--color-surface);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
 }
-.player-avatar {
-    display: flex;
-    width: 3.75rem;
-    height: 3.75rem;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    background: var(--color-primary);
-    color: var(--color-on-primary);
-    font-size: 1.1rem;
-    font-weight: 700;
-}
 .player-identity {
     min-width: 0;
 }
@@ -237,15 +220,6 @@
     overflow-wrap: anywhere;
     font-size: clamp(1.35rem, 3vw, 2rem);
     line-height: 1.15;
-}
-.player-rank-badge {
-    display: inline-flex;
-    margin-top: 0.55rem;
-    padding: 0.25rem 0.65rem;
-    border-radius: 999px;
-    background: var(--color-background-hover);
-    font-size: 0.8rem;
-    font-weight: 700;
 }
 .player-total-card {
     display: grid;
@@ -262,7 +236,7 @@
 }
 .player-stat-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+    grid-template-columns: minmax(7rem, max-content);
     gap: 0.65rem;
 }
 .player-stat-grid > div {
@@ -277,8 +251,7 @@
     font-size: 1.25rem;
     font-variant-numeric: tabular-nums;
 }
-.player-achievements,
-.player-packs {
+.player-profile-disclosure {
     display: grid;
     gap: 0.75rem;
     padding: 1rem;
@@ -286,18 +259,44 @@
     border-radius: 1rem;
     background: var(--color-surface);
 }
-.player-achievements-heading {
+.player-disclosure-summary {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
+    min-height: 1.75rem;
+    cursor: pointer;
+    list-style: none;
 }
-.player-achievements-heading h2 {
+.player-disclosure-summary::-webkit-details-marker {
+    display: none;
+}
+.player-disclosure-summary::after {
+    content: "+";
+    color: var(--color-primary);
+    font-size: 1.35rem;
+    font-weight: 700;
+    line-height: 1;
+}
+.player-profile-disclosure[open] > .player-disclosure-summary::after {
+    content: "-";
+}
+.player-disclosure-summary:focus-visible {
+    border-radius: 0.35rem;
+    outline: 2px solid var(--color-primary);
+    outline-offset: 3px;
+}
+.player-disclosure-summary h2 {
     font-size: 1.25rem;
 }
-.player-achievements-heading > strong {
-    color: var(--color-primary);
-    text-align: end;
+.player-disclosure-content {
+    display: grid;
+    gap: 0.75rem;
+}
+.player-level-disclosure .player-detail-navigation {
+    padding: 0;
+    border: 0;
+    background: transparent;
 }
 .player-achievement-grid {
     display: grid;
@@ -508,14 +507,9 @@
     }
 
     .player-profile-card {
-        grid-template-columns: 3.25rem minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr);
         gap: 0.75rem;
         padding: 1rem;
-    }
-
-    .player-avatar {
-        width: 3.25rem;
-        height: 3.25rem;
     }
 
     .player-total-card {

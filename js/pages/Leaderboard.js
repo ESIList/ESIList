@@ -124,78 +124,70 @@ export default {
                             ← {{ $t('All players') }}
                         </button>
                         <section class="player-profile-card">
-                            <div class="player-avatar" aria-hidden="true">{{ entry.user.slice(0, 2).toUpperCase() }}</div>
                             <div class="player-identity">
-                                <p class="leaderboard-eyebrow">{{ $t('Player profile') }}</p>
                                 <h1>{{ entry.user }}</h1>
-                                <span class="player-rank-badge">#{{ selected + 1 }} {{ $t('Rank') }}</span>
                             </div>
                             <div class="player-total-card">
                                 <span>{{ $t('Total points') }}</span>
                                 <strong>{{ localize(entry.total) }}</strong>
-                                <small>{{ $t('Level points') }}: {{ localize(entry.levelPoints) }}</small>
                             </div>
                         </section>
 
                         <div class="player-stat-grid">
                             <div>
-                                <span>{{ $t('Verified levels') }}</span>
-                                <strong>{{ entry.verified.length }}</strong>
-                            </div>
-                            <div>
                                 <span>{{ $t('Completed levels') }}</span>
-                                <strong>{{ entry.completed.length }}</strong>
-                            </div>
-                            <div>
-                                <span>{{ $t('Progress entries') }}</span>
-                                <strong>{{ entry.progressed.length }}</strong>
-                            </div>
-                            <div>
-                                <span>{{ $t('Achievement points') }}</span>
-                                <strong>{{ localize(entry.achievementPoints) }}</strong>
+                                <strong>{{ completedLevelCount }}</strong>
                             </div>
                         </div>
-
-                        <section class="player-achievements" aria-labelledby="player-achievements-heading">
-                            <div class="player-achievements-heading">
-                                <h2 id="player-achievements-heading">{{ $t('Achievements') }}</h2>
-                            </div>
-                            <div v-if="entryAchievements.achievements.length" class="player-achievement-grid">
-                                <article v-for="achievement in entryAchievements.achievements" :key="achievement.id" class="player-achievement-card">
-                                    <span class="player-achievement-icon" aria-hidden="true">{{ achievement.icon }}</span>
-                                    <div>
-                                        <h3>{{ achievement.name }}</h3>
-                                        <p>{{ achievement.description }}</p>
-                                        <strong>+{{ localize(achievement.points) }} {{ $t('Achievement points') }}</strong>
-                                    </div>
-                                </article>
-                            </div>
-                            <p v-else class="player-detail-empty">{{ $t('No achievements earned yet.') }}</p>
-                        </section>
-
-                        <section v-if="activePackProgress.length" class="player-packs" aria-labelledby="player-packs-heading">
-                            <div class="player-achievements-heading">
-                                <h2 id="player-packs-heading">{{ $t('Pack progress') }}</h2>
-                            </div>
-                            <div class="player-pack-grid">
-                                <article v-for="pack in activePackProgress" :key="pack.id" class="player-pack-card">
-                                    <span class="player-pack-swatch" :style="{ backgroundColor: pack.color }" aria-hidden="true"></span>
-                                    <div>
-                                        <h3><router-link :to="'/packs/' + pack.id">{{ pack.name }}</router-link></h3>
-                                        <p>{{ pack.completed }}/{{ pack.total }} {{ $t('levels completed') }}</p>
-                                        <strong>{{ pack.earned ? $t('Completed') : $t('In progress') }}</strong>
-                                    </div>
-                                </article>
-                            </div>
-                        </section>
 
                         <div class="graph-container" v-if="entry.total > 0 && pointsOverTime.length > 0">
                             <canvas id="pointsChart"></canvas>
                         </div>
-                        <section class="player-detail-navigation">
+
+                        <details class="player-profile-disclosure player-achievements">
+                            <summary class="player-disclosure-summary">
+                                <h2 id="player-achievements-heading">{{ $t('Achievements') }}</h2>
+                            </summary>
+                            <div class="player-disclosure-content">
+                                <div v-if="entryAchievements.achievements.length" class="player-achievement-grid">
+                                    <article v-for="achievement in entryAchievements.achievements" :key="achievement.id" class="player-achievement-card">
+                                        <span class="player-achievement-icon" aria-hidden="true">{{ achievement.icon }}</span>
+                                        <div>
+                                            <h3>{{ achievement.name }}</h3>
+                                            <p>{{ achievement.description }}</p>
+                                            <strong>+{{ localize(achievement.points) }} {{ $t('Achievement points') }}</strong>
+                                        </div>
+                                    </article>
+                                </div>
+                                <p v-else class="player-detail-empty">{{ $t('No achievements earned yet.') }}</p>
+                            </div>
+                        </details>
+
+                        <details v-if="activePackProgress.length" class="player-profile-disclosure player-packs">
+                            <summary class="player-disclosure-summary">
+                                <h2 id="player-packs-heading">{{ $t('Pack progress') }}</h2>
+                            </summary>
+                            <div class="player-disclosure-content">
+                                <div class="player-pack-grid">
+                                    <article v-for="pack in activePackProgress" :key="pack.id" class="player-pack-card">
+                                        <span class="player-pack-swatch" :style="{ backgroundColor: pack.color }" aria-hidden="true"></span>
+                                        <div>
+                                            <h3><router-link :to="'/packs/' + pack.id">{{ pack.name }}</router-link></h3>
+                                            <p>{{ pack.completed }}/{{ pack.total }} {{ $t('levels completed') }}</p>
+                                            <strong>{{ pack.earned ? $t('Completed') : $t('In progress') }}</strong>
+                                        </div>
+                                    </article>
+                                </div>
+                            </div>
+                        </details>
+
+                        <details class="player-profile-disclosure player-level-disclosure">
+                            <summary class="player-disclosure-summary">
+                                <h2>{{ $t('Level browser') }}</h2>
+                            </summary>
+                            <section class="player-detail-navigation">
                             <div class="player-detail-heading">
                                 <div>
-                                    <p class="leaderboard-eyebrow">{{ $t('Level browser') }}</p>
                                     <h2>{{ playerSectionTitle }}</h2>
                                 </div>
                                 <span v-if="playerSectionCount">{{ playerSectionCount }} {{ $t('levels') }}</span>
@@ -289,7 +281,8 @@ export default {
                                 </article>
                             </div>
                             <p v-else class="player-detail-empty">{{ $t('No levels in this section.') }}</p>
-                        </section>
+                            </section>
+                        </details>
                     </div>
                 </div>
             </div>
@@ -302,6 +295,10 @@ export default {
 
         entry() {
             return this.leaderboard[this.selected];
+        },
+
+        completedLevelCount() {
+            return this.entry.verified.length + this.entry.completed.length;
         },
 
         entryAchievements() {
