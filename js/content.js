@@ -100,6 +100,28 @@ export async function fetchPacks() {
     }
 }
 
+export async function fetchPlayerProfiles() {
+    try {
+        const response = await fetch(`${dir}/_players.json`, { cache: 'no-store' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const profiles = await response.json();
+        if (!profiles || !Array.isArray(profiles.players) ||
+            profiles.players.some((player) =>
+                !player || typeof player.user !== 'string' ||
+                (player.color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(player.color)) ||
+                (player.logo !== undefined &&
+                    (typeof player.logo !== 'string' ||
+                        !/^\/assets\/player-logos\/[a-z0-9][a-z0-9-]{0,99}\.(png|jpg|webp)$/.test(player.logo))),
+            )) {
+            throw new Error('Invalid player profile data.');
+        }
+        return profiles;
+    } catch (error) {
+        console.error('Failed to load player profiles.', error);
+        return null;
+    }
+}
+
 export async function fetchPlayerHistory(playerName) {
     try {
         const snapshotsResult = await fetch(`${dir}/_point_snapshots.json`);

@@ -144,6 +144,7 @@
     width: 100%;
     min-height: 3rem;
     align-items: center;
+    gap: 0.6rem;
     background-color: var(--color-background);
     color: var(--color-on-background);
     border: none;
@@ -208,18 +209,49 @@
     align-items: center;
     gap: 1rem;
     padding: 1.25rem;
-    border: 1px solid var(--color-background-hover);
+    border: 1px solid var(--profile-accent, var(--color-background-hover));
     border-radius: 1rem;
     background: var(--color-surface);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
 }
 .player-identity {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    min-width: 0;
+}
+.player-identity-details {
     min-width: 0;
 }
 .player-identity h1 {
     overflow-wrap: anywhere;
     font-size: clamp(1.35rem, 3vw, 2rem);
     line-height: 1.15;
+}
+.player-profile-logo {
+    flex: 0 0 3.75rem;
+    width: 3.75rem;
+    height: 3.75rem;
+    border: 3px solid var(--profile-accent, var(--color-primary));
+    border-radius: 50%;
+    object-fit: cover;
+}
+.player-rank-badge {
+    display: inline-flex;
+    margin-top: 0.45rem;
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    background: var(--color-background-hover);
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+.leaderboard-player-logo {
+    flex: 0 0 1.8rem;
+    width: 1.8rem;
+    height: 1.8rem;
+    border: 2px solid var(--player-logo-border, var(--color-primary));
+    border-radius: 50%;
+    object-fit: cover;
 }
 .player-total-card {
     display: grid;
@@ -230,7 +262,7 @@
     text-align: end;
 }
 .player-total-card strong {
-    color: var(--color-primary);
+    color: var(--profile-accent, var(--color-primary));
     font-size: 1.35rem;
     font-variant-numeric: tabular-nums;
 }
@@ -250,6 +282,12 @@
 .player-stat-grid strong {
     font-size: 1.25rem;
     font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+.player-stat-grid small {
+    color: var(--color-on-background);
+    font-size: 0.75rem;
+    opacity: 0.72;
 }
 .player-profile-disclosure {
     display: grid;
@@ -510,6 +548,12 @@
         grid-template-columns: minmax(0, 1fr);
         gap: 0.75rem;
         padding: 1rem;
+    }
+
+    .player-profile-logo {
+        flex-basis: 3.25rem;
+        width: 3.25rem;
+        height: 3.25rem;
     }
 
     .player-total-card {

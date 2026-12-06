@@ -175,6 +175,70 @@
     gap: 0.8rem;
 }
 
+.admin-player-profile-form {
+    display: grid;
+    align-content: start;
+    gap: 0.8rem;
+    width: min(34rem, 100%);
+    padding: 1.25rem;
+    border: 1px solid var(--color-background-hover);
+    border-radius: 0.75rem;
+    background: var(--color-surface);
+}
+
+.admin-player-profile-form h2 {
+    font-size: 1.2rem;
+}
+
+.admin-player-profile-form > label:not(.admin-records-featured) {
+    display: grid;
+    gap: 0.35rem;
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+
+.admin-player-profile-form select,
+.admin-player-profile-form input:not([type="checkbox"]) {
+    width: 100%;
+    min-height: 2.5rem;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--color-background-hover);
+    border-radius: 0.4rem;
+    background: var(--color-background);
+    color: var(--color-on-background);
+    font: inherit;
+}
+
+.admin-player-profile-form input[type="color"] {
+    width: 4rem;
+    padding: 0.2rem;
+    cursor: pointer;
+}
+
+.admin-player-profile-form .admin-records-featured {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.admin-player-profile-file input {
+    padding: 0.35rem 0.5rem;
+}
+
+.admin-player-profile-preview {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+}
+
+.admin-player-profile-preview img {
+    width: 4rem;
+    height: 4rem;
+    border: 2px solid var(--color-primary);
+    border-radius: 50%;
+    object-fit: cover;
+}
+
 .admin-records-site-settings-action {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

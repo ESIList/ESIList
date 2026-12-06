@@ -173,16 +173,53 @@ function parseAllowedFile(file) {
     if (!file || typeof file.path !== 'string' || typeof file.content !== 'string') {
         throw new Error('Each file must include a path and string content.');
     }
+    const isPlayerLogo = /^assets\/player-logos\/[a-z0-9][a-z0-9-]{0,99}\.(png|jpg|webp)$/.test(file.path);
+    if (isPlayerLogo) {
+        if (file.encoding !== 'base64' || file.content.length > 700_000 ||
+            file.content.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(file.content)) {
+            throw new Error('Player logos must be valid base64 images no larger than 512 KB.');
+        }
+        let bytes;
+        try {
+            bytes = Uint8Array.from(atob(file.content), (character) => character.charCodeAt(0));
+        } catch {
+            throw new Error('Player logo data is invalid.');
+        }
+        if (!bytes.length || bytes.length > 512 * 1024) {
+            throw new Error('Player logos must be no larger than 512 KB.');
+        }
+        const extension = file.path.slice(file.path.lastIndexOf('.') + 1);
+        const isPng = extension === 'png' &&
+            bytes.length >= 8 &&
+            bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 &&
+            bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a;
+        const isJpeg = extension === 'jpg' &&
+            bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+        const isWebp = extension === 'webp' &&
+            bytes.length >= 12 &&
+            String.fromCharCode(...bytes.slice(0, 4)) === 'RIFF' &&
+            String.fromCharCode(...bytes.slice(8, 12)) === 'WEBP';
+        if (!isPng && !isJpeg && !isWebp) {
+            throw new Error('Player logos must be valid PNG, JPEG, or WebP images.');
+        }
+        return file;
+    }
+
+    if (file.encoding !== undefined) {
+        throw new Error('Only player logo files can use base64 encoding.');
+    }
     const isList = file.path === 'data/_list.json';
     const isRunsList = file.path === 'data/runs/_runs.json';
     const isChangelog = file.path === 'data/_changelog.json';
     const isSiteConfig = file.path === 'data/_site_config.json';
     const isAchievements = file.path === 'data/_achievements.json';
     const isPacks = file.path === 'data/_packs.json';
+    const isPlayerProfiles = file.path === 'data/_players.json';
     const isLevel = /^data\/[A-Za-z0-9][A-Za-z0-9 _'-]{0,99}\.json$/.test(file.path);
     const isRun = /^data\/runs\/[A-Za-z0-9][A-Za-z0-9 _'-]{0,99}\.json$/.test(file.path);
-    if (!isList && !isRunsList && !isChangelog && !isSiteConfig && !isAchievements && !isPacks && !isLevel && !isRun) {
-        throw new Error('Only level, verification, changelog, site settings, achievement, pack, and index JSON files can be changed.');
+    if (!isList && !isRunsList && !isChangelog && !isSiteConfig && !isAchievements &&
+        !isPacks && !isPlayerProfiles && !isLevel && !isRun) {
+        throw new Error('Only level, verification, changelog, site settings, achievement, pack, player, and index JSON files can be changed.');
     }
     if (textEncoder.encode(file.content).length > maxFileSize) throw new Error('A JSON file exceeds the 180 KB limit.');
 
@@ -220,6 +257,24 @@ function parseAllowedFile(file) {
     } else if (isPacks) {
         if (!validatePackData(parsed)) {
             throw new Error('Pack data must contain valid pack definitions.');
+        }
+    } else if (isPlayerProfiles) {
+        if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object' ||
+            !Array.isArray(parsed.players) || parsed.players.length > 500) {
+            throw new Error('Player profiles must contain up to 500 valid players.');
+        }
+        const names = new Set();
+        for (const player of parsed.players) {
+            if (!player || Array.isArray(player) || typeof player !== 'object' ||
+                typeof player.user !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9 _'-]{0,99}$/.test(player.user) ||
+                names.has(player.user.trim().toLowerCase()) ||
+                (player.color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(player.color)) ||
+                (player.logo !== undefined &&
+                    (typeof player.logo !== 'string' ||
+                        !/^\/assets\/player-logos\/[a-z0-9][a-z0-9-]{0,99}\.(png|jpg|webp)$/.test(player.logo)))) {
+                throw new Error('Player profiles contain an invalid or duplicate player, color, or logo path.');
+            }
+            names.add(player.user.trim().toLowerCase());
         }
     } else {
         if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object' ||
@@ -349,13 +404,20 @@ async function saveFiles(files, deletePaths, expectedIndexes, expectedChangelog,
             throw error;
         }
     }
+    const fileEntries = await Promise.all(files.map(async ({ path, content, encoding }) => {
+        const entry = { path, mode: '100644', type: 'blob' };
+        if (encoding === 'base64') {
+            const blob = await githubRequest(`${api}/git/blobs`, env, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ content, encoding }),
+            });
+            return { ...entry, sha: blob.sha };
+        }
+        return { ...entry, content };
+    }));
     const treeEntries = [
-        ...files.map(({ path, content }) => ({
-            path,
-            mode: '100644',
-            type: 'blob',
-            content,
-        })),
+        ...fileEntries,
         ...deletePaths.map((path) => ({
             path,
             mode: '100644',
@@ -371,19 +433,22 @@ async function saveFiles(files, deletePaths, expectedIndexes, expectedChangelog,
             tree: treeEntries,
         }),
     });
+    const commitMessage = deletePaths.length && deletePaths[0].startsWith('assets/player-logos/')
+        ? 'Update ESIList player profile'
+        : deletePaths.length
+            ? deletePaths[0].startsWith('data/runs/')
+                ? 'Remove ESIList verification'
+                : 'Remove ESIList level'
+            : files.some(({ path }) => path === 'data/runs/_runs.json')
+                ? 'Update ESIList verification runs'
+                : files.some(({ path }) => path === 'data/_list.json')
+                    ? 'Update ESIList levels'
+                    : `Update ${files[0].path}`;
     const commit = await githubRequest(`${api}/git/commits`, env, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-            message: deletePaths.length
-                ? deletePaths[0].startsWith('data/runs/')
-                    ? 'Remove ESIList verification'
-                    : 'Remove ESIList level'
-                : files.some(({ path }) => path === 'data/runs/_runs.json')
-                ? 'Update ESIList verification runs'
-                : files.some(({ path }) => path === 'data/_list.json')
-                    ? 'Update ESIList levels'
-                    : `Update ${files[0].path}`,
+            message: commitMessage,
             tree: tree.sha,
             parents: [currentCommit],
         }),
@@ -482,14 +547,15 @@ export default {
             const deletePaths = body.deletePaths || [];
             if (!Array.isArray(body.files) || body.files.length < 1 || body.files.length > 301 ||
                 !Array.isArray(deletePaths) || deletePaths.length > 1) {
-                return jsonResponse({ error: 'Send up to 301 files and at most one level deletion.' }, 400, corsHeaders);
+                return jsonResponse({ error: 'Send up to 301 files and at most one deletion.' }, 400, corsHeaders);
             }
             if (!deletePaths.every((path) =>
                 typeof path === 'string' &&
-                (/^data\/[A-Za-z0-9][A-Za-z0-9 _'-]{0,99}\.json$/.test(path) ||
+                (/^assets\/player-logos\/[a-z0-9][a-z0-9-]{0,99}\.(png|jpg|webp)$/.test(path) ||
+                    /^data\/[A-Za-z0-9][A-Za-z0-9 _'-]{0,99}\.json$/.test(path) ||
                     /^data\/runs\/[A-Za-z0-9][A-Za-z0-9 _'-]{0,99}\.json$/.test(path)),
             )) {
-                return jsonResponse({ error: 'Only level or verification JSON files can be deleted.' }, 400, corsHeaders);
+                return jsonResponse({ error: 'Only level, verification, or player logo files can be deleted.' }, 400, corsHeaders);
             }
             if (body.expectedIndexes !== undefined &&
                 (!body.expectedIndexes || typeof body.expectedIndexes !== 'object' ||
@@ -547,6 +613,7 @@ export default {
                 }
                 if (deletePaths.length) {
                     for (const path of deletePaths) {
+                        if (path.startsWith('assets/player-logos/')) continue;
                         const runs = path.startsWith('data/runs/');
                         const indexPath = runs ? 'data/runs/_runs.json' : 'data/_list.json';
                         const indexFile = files.find((file) => file.path === indexPath);

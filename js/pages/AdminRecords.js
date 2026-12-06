@@ -1,6 +1,6 @@
 import { recordsApiUrl } from '../admin/config.js';
 import filterRegistry, { normalizeFilterId } from '../components/List/Filters.js';
-import { fetchAchievements, fetchLeaderboard, fetchList, fetchPacks, fetchRuns } from '../content.js';
+import { fetchAchievements, fetchLeaderboard, fetchList, fetchPacks, fetchPlayerProfiles, fetchRuns } from '../content.js';
 import { validateAchievementData, normalizeAchievementPlayer, calculatePlayerAchievements, achievementRuleTypes, getAchievementRules } from '../achievements.mjs';
 import { normalizePackValue, validatePackData } from '../packs.mjs';
 import { store } from '../main.js';
@@ -233,6 +233,54 @@ export default {
                                 {{ $t('Refresh leaderboard graph') }}
                             </button>
                         </section>
+                    </section>
+                    <section v-else-if="selectedCategory === 'player-profiles'" class="admin-records-site-settings">
+                        <form class="admin-player-profile-form" @submit.prevent="savePlayerProfile">
+                            <h2>{{ $t('Player profiles') }}</h2>
+                            <p class="admin-records-hint">{{ $t('Choose a player to set their profile logo and accent color.') }}</p>
+                            <label>
+                                {{ $t('Player') }}
+                                <select
+                                    v-model="playerProfileDraft.user"
+                                    required
+                                    :disabled="busy || !playerProfilesLoaded"
+                                    @change="selectPlayerProfile"
+                                >
+                                    <option value="" disabled>{{ $t('Select a player') }}</option>
+                                    <option v-for="player in knownPlayers" :key="player" :value="player">{{ player }}</option>
+                                </select>
+                            </label>
+                            <label class="admin-records-featured">
+                                <input v-model="playerProfileColorEnabled" type="checkbox" :disabled="busy || !playerProfileDraft.user">
+                                {{ $t('Use custom profile color') }}
+                            </label>
+                            <label>
+                                {{ $t('Profile color') }}
+                                <input v-model="playerProfileDraft.color" type="color" :disabled="busy || !playerProfileColorEnabled">
+                            </label>
+                            <label class="admin-player-profile-file">
+                                {{ $t('Profile logo') }}
+                                <input
+                                    type="file"
+                                    accept="image/png,image/jpeg,image/webp"
+                                    :disabled="busy || !playerProfileDraft.user"
+                                    @change="selectPlayerLogo"
+                                >
+                            </label>
+                            <p class="admin-records-hint">{{ $t('Use a PNG, JPEG, or WebP image up to 512 KB.') }}</p>
+                            <div v-if="playerLogoPreview" class="admin-player-profile-preview">
+                                <img :src="playerLogoPreview" alt="">
+                                <button
+                                    class="admin-records-button admin-records-button-secondary"
+                                    type="button"
+                                    @click="clearPlayerLogo"
+                                    :disabled="busy"
+                                >{{ $t('Remove logo') }}</button>
+                            </div>
+                            <button class="admin-records-button" type="submit" :disabled="busy || playerLogoReading || !playerProfilesLoaded || !playerProfileDraft.user">
+                                {{ $t('Save player profile') }}
+                            </button>
+                        </form>
                     </section>
                     <section v-else-if="selectedCategory === 'packs'" class="admin-records-packs">
                         <div class="admin-pack-layout">
@@ -739,6 +787,7 @@ export default {
             { id: 'records', label: 'Records' },
             { id: 'changelog', label: 'Changelog' },
             { id: 'site-settings', label: 'Site settings' },
+            { id: 'player-profiles', label: 'Player profiles' },
             { id: 'packs', label: 'Packs' },
             { id: 'achievements', label: 'Achievements' },
         ],
@@ -790,6 +839,13 @@ export default {
         editingChangelogFeatured: false,
         siteVersionDraft: store.version,
         siteSettingsLoaded: false,
+        playerProfiles: { players: [] },
+        playerProfilesLoaded: false,
+        playerProfileDraft: { user: '', color: '#999999' },
+        playerProfileColorEnabled: false,
+        playerLogoUpload: null,
+        playerLogoReading: false,
+        removePlayerLogo: false,
         achievementRuleTypes,
         achievementData: emptyAchievementData(),
         achievementDataLoaded: false,
@@ -846,6 +902,25 @@ export default {
             return this.filterOptions.filter((filter) =>
                 !search || `${filter.name} ${filter.id}`.toLocaleLowerCase().includes(search),
             );
+        },
+        knownPlayers() {
+            const names = new Map();
+            for (const level of this.levelEntries) {
+                if (level.verifier) names.set(level.verifier.toLocaleLowerCase(), level.verifier);
+                for (const record of Array.isArray(level.records) ? level.records : []) {
+                    if (record.user) names.set(record.user.toLocaleLowerCase(), record.user);
+                }
+            }
+            return [...names.values()].sort((left, right) => left.localeCompare(right));
+        },
+        selectedPlayerProfile() {
+            const name = this.playerProfileDraft.user.toLocaleLowerCase();
+            return this.playerProfiles.players.find((player) => player.user.toLocaleLowerCase() === name) || null;
+        },
+        playerLogoPreview() {
+            if (this.playerLogoUpload) return this.playerLogoUpload.dataUrl;
+            if (this.removePlayerLogo) return '';
+            return this.selectedPlayerProfile?.logo || '';
         },
         currentRecords() {
             return this.selectedCategory === 'verifications'
@@ -1009,6 +1084,7 @@ export default {
             this.success = '';
             if (category === 'changelog') await this.loadChangelog();
             if (category === 'site-settings') await this.loadSiteSettings();
+            if (category === 'player-profiles') await this.loadPlayerProfiles();
             if (category === 'packs') await this.loadPacks();
             if (category === 'achievements') await this.loadAchievements();
         },
@@ -1038,6 +1114,151 @@ export default {
                 this.siteSettingsLoaded = false;
                 this.error = this.$t('Could not load site settings.');
                 console.error('Failed to load site settings.', error);
+            } finally {
+                this.busy = false;
+            }
+        },
+        selectPlayerProfile() {
+            const profile = this.playerProfiles.players.find(
+                (player) => player.user.toLocaleLowerCase() === this.playerProfileDraft.user.toLocaleLowerCase(),
+            );
+            this.playerProfileDraft.color = profile?.color || '#999999';
+            this.playerProfileColorEnabled = Boolean(profile?.color);
+            this.playerLogoUpload = null;
+            this.playerLogoReading = false;
+            this.removePlayerLogo = false;
+        },
+        async loadPlayerProfiles() {
+            this.busy = true;
+            this.error = '';
+            try {
+                const profiles = await fetchPlayerProfiles();
+                if (!profiles) throw new Error(this.$t('Could not load player profiles.'));
+                this.playerProfiles = profiles;
+                this.playerProfilesLoaded = true;
+                if (this.playerProfileDraft.user) this.selectPlayerProfile();
+            } catch (error) {
+                this.playerProfilesLoaded = false;
+                this.error = error.message || this.$t('Could not load player profiles.');
+            } finally {
+                this.busy = false;
+            }
+        },
+        playerLogoPath(user, extension, version) {
+            const slug = user.toLocaleLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 70) || 'player';
+            let hash = 2166136261;
+            for (let index = 0; index < user.length; index += 1) {
+                hash = Math.imul(hash ^ user.charCodeAt(index), 16777619) >>> 0;
+            }
+            return `assets/player-logos/${slug}-${hash.toString(36)}-${version}.${extension}`;
+        },
+        selectPlayerLogo(event) {
+            const file = event.target.files?.[0];
+            this.playerLogoUpload = null;
+            this.removePlayerLogo = false;
+            if (!file) return;
+
+            const extensions = {
+                'image/png': 'png',
+                'image/jpeg': 'jpg',
+                'image/webp': 'webp',
+            };
+            const extension = extensions[file.type];
+            if (!extension || file.size > 512 * 1024) {
+                this.playerLogoReading = false;
+                event.target.value = '';
+                this.error = this.$t('Use a PNG, JPEG, or WebP image up to 512 KB.');
+                this.success = '';
+                return;
+            }
+
+            const selectedUser = this.playerProfileDraft.user;
+            this.playerLogoReading = true;
+            const reader = new FileReader();
+            reader.onload = () => {
+                this.playerLogoReading = false;
+                if (this.playerProfileDraft.user !== selectedUser) return;
+                const dataUrl = String(reader.result || '');
+                const content = dataUrl.split(',')[1];
+                if (!content) {
+                    this.error = this.$t('Could not read the selected logo.');
+                    this.success = '';
+                    return;
+                }
+                this.playerLogoUpload = {
+                    path: this.playerLogoPath(selectedUser, extension, Date.now().toString(36)),
+                    content,
+                    dataUrl,
+                };
+                this.error = '';
+            };
+            reader.onerror = () => {
+                this.playerLogoReading = false;
+                this.error = this.$t('Could not read the selected logo.');
+                this.success = '';
+            };
+            reader.readAsDataURL(file);
+        },
+        clearPlayerLogo() {
+            this.playerLogoUpload = null;
+            this.removePlayerLogo = Boolean(this.selectedPlayerProfile?.logo);
+            this.error = '';
+        },
+        async savePlayerProfile() {
+            const user = this.playerProfileDraft.user.trim();
+            if (!this.knownPlayers.some((player) => player.toLocaleLowerCase() === user.toLocaleLowerCase())) {
+                this.error = this.$t('Select a valid player.');
+                this.success = '';
+                return;
+            }
+            if (this.playerProfileColorEnabled && !/^#[0-9a-fA-F]{6}$/.test(this.playerProfileDraft.color)) {
+                this.error = this.$t('Choose a valid profile color.');
+                this.success = '';
+                return;
+            }
+
+            const currentProfile = this.selectedPlayerProfile;
+            const profile = {
+                user,
+                ...(this.playerProfileColorEnabled ? { color: this.playerProfileDraft.color } : {}),
+            };
+            if (this.playerLogoUpload) profile.logo = `/${this.playerLogoUpload.path}`;
+            else if (!this.removePlayerLogo && currentProfile?.logo) profile.logo = currentProfile.logo;
+
+            const players = this.playerProfiles.players
+                .filter((item) => item.user.toLocaleLowerCase() !== user.toLocaleLowerCase())
+                .concat(profile)
+                .sort((left, right) => left.user.localeCompare(right.user));
+            const files = [{
+                path: 'data/_players.json',
+                content: JSON.stringify({ players }, null, 4),
+            }];
+            if (this.playerLogoUpload) {
+                files.push({
+                    path: this.playerLogoUpload.path,
+                    content: this.playerLogoUpload.content,
+                    encoding: 'base64',
+                });
+            }
+
+            const oldLogoPath = currentProfile?.logo?.replace(/^\//, '');
+            const newLogoPath = profile.logo?.replace(/^\//, '');
+            const deletePaths = oldLogoPath && oldLogoPath !== newLogoPath ? [oldLogoPath] : [];
+            this.busy = true;
+            this.error = '';
+            this.success = '';
+            try {
+                await this.request('/api/files', {
+                    method: 'POST',
+                    body: JSON.stringify({ files, deletePaths }),
+                });
+                this.playerProfiles = { players };
+                this.playerProfilesLoaded = true;
+                this.playerLogoUpload = null;
+                this.removePlayerLogo = false;
+                this.success = this.$t('Player profile saved.');
+            } catch (error) {
+                this.error = error.message;
             } finally {
                 this.busy = false;
             }

@@ -1,4 +1,4 @@
-import { fetchAchievements, fetchLeaderboard, fetchPlayerHistory } from '../content.js';
+import { fetchAchievements, fetchLeaderboard, fetchPlayerHistory, fetchPlayerProfiles } from '../content.js';
 import { localize } from '../util.js';
 import { calculatePlayerAchievements } from '../achievements.mjs';
 import Spinner from '../components/Spinner.js';
@@ -14,6 +14,15 @@ function normalizeLeaderboardFilter(value) {
     return String(value).trim().toLowerCase();
 }
 
+function leaderboardDateTimestamp(value) {
+    if (typeof value !== 'string') return Number.NEGATIVE_INFINITY;
+    const isoDate = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (isoDate) return Date.UTC(Number(isoDate[1]), Number(isoDate[2]) - 1, Number(isoDate[3]));
+    const legacyDate = /^(\d{2})-(\d{2})-(\d{4})$/.exec(value);
+    if (legacyDate) return Date.UTC(Number(legacyDate[3]), Number(legacyDate[2]) - 1, Number(legacyDate[1]));
+    return Number.NEGATIVE_INFINITY;
+}
+
 export default {
     components: { Spinner },
     data: () => ({
@@ -26,6 +35,7 @@ export default {
         allLevels: [],
         totalLevelCount: 0,
         achievementData: null,
+        playerProfiles: { players: [] },
         loadError: false,
         activePlayerSection: 'main',
         activeFilterId: '',
@@ -95,6 +105,13 @@ export default {
                             <td class="total"><p class="type-label-lg">{{ localize(ientry.total) }}</p></td>
                             <td class="user" :class="{ 'active': selected == i && !showingGlobalGraph }">
                                 <button @click="selectPlayer(i)">
+                                    <img
+                                        v-if="getPlayerProfile(ientry.user)?.logo"
+                                        class="leaderboard-player-logo"
+                                        :src="getPlayerProfile(ientry.user).logo"
+                                        :style="{ '--player-logo-border': getPlayerProfile(ientry.user)?.color || 'var(--color-primary)' }"
+                                        alt=""
+                                    >
                                     <span class="type-label-lg">{{ ientry.user }}</span>
                                 </button>
                             </td>
@@ -123,9 +140,18 @@ export default {
                         <button class="mobile-board-button" type="button" @click="showGlobalGraph">
                             ← {{ $t('All players') }}
                         </button>
-                        <section class="player-profile-card">
+                        <section class="player-profile-card" :style="profileCardStyle(entry.user)">
                             <div class="player-identity">
-                                <h1>{{ entry.user }}</h1>
+                                <img
+                                    v-if="getPlayerProfile(entry.user)?.logo"
+                                    class="player-profile-logo"
+                                    :src="getPlayerProfile(entry.user).logo"
+                                    alt=""
+                                >
+                                <div class="player-identity-details">
+                                    <h1>{{ entry.user }}</h1>
+                                    <span class="player-rank-badge">#{{ selected + 1 }} {{ $t('Rank') }}</span>
+                                </div>
                             </div>
                             <div class="player-total-card">
                                 <span>{{ $t('Total points') }}</span>
@@ -149,6 +175,15 @@ export default {
                             <div>
                                 <span>{{ $t('Achievement points') }}</span>
                                 <strong>{{ localize(entry.achievementPoints) }}</strong>
+                            </div>
+                            <div v-if="latestRecord">
+                                <span>{{ $t('Latest record') }}</span>
+                                <strong>{{ latestRecord.level }}</strong>
+                                <small>{{ formatLeaderboardDate(latestRecord.date) }}</small>
+                            </div>
+                            <div v-if="hardestCompletedLevel">
+                                <span>{{ $t('Hardest completed level') }}</span>
+                                <strong>#{{ hardestCompletedLevel.rank }} {{ hardestCompletedLevel.level }}</strong>
                             </div>
                         </div>
 
@@ -307,6 +342,19 @@ export default {
 
         entry() {
             return this.leaderboard[this.selected];
+        },
+
+        latestRecord() {
+            if (!this.entry) return null;
+            return [...this.entry.verified, ...this.entry.completed]
+                .filter((record) => Number.isFinite(leaderboardDateTimestamp(record.date)))
+                .sort((left, right) => leaderboardDateTimestamp(right.date) - leaderboardDateTimestamp(left.date))[0] || null;
+        },
+
+        hardestCompletedLevel() {
+            if (!this.entry) return null;
+            return [...this.entry.verified, ...this.entry.completed]
+                .sort((left, right) => left.rank - right.rank)[0] || null;
         },
 
         completedLevelCount() {
@@ -567,10 +615,12 @@ export default {
 
     async mounted() {
         try {
-            const achievements = await fetchAchievements();
+            const [achievements, profiles] = await Promise.all([fetchAchievements(), fetchPlayerProfiles()]);
             if (!achievements) throw new Error('Achievement data could not be loaded.');
+            if (!profiles) throw new Error('Player profile data could not be loaded.');
             const [leaderboard, err, allLevels, totalLevelCount] = await fetchLeaderboard(undefined, achievements);
             this.achievementData = achievements;
+            this.playerProfiles = profiles;
 
             for (const entry of leaderboard) {
                 entry.history = await fetchPlayerHistory(entry.user);
@@ -610,7 +660,21 @@ export default {
         localize,
 
         getPlayerColor(playerName) {
-            return this.playerColors[playerName] || '#999999';
+            return this.getPlayerProfile(playerName)?.color || this.playerColors[playerName] || '#999999';
+        },
+
+        getPlayerProfile(playerName) {
+            const name = String(playerName || '').toLocaleLowerCase();
+            return this.playerProfiles.players.find((profile) => profile.user.toLocaleLowerCase() === name) || null;
+        },
+
+        profileCardStyle(playerName) {
+            return { '--profile-accent': this.getPlayerProfile(playerName)?.color || 'var(--color-primary)' };
+        },
+
+        formatLeaderboardDate(value) {
+            const timestamp = leaderboardDateTimestamp(value);
+            return Number.isFinite(timestamp) ? new Date(timestamp).toLocaleDateString(this.store.language) : value;
         },
 
         syncPlayerFromRoute(playerName) {
