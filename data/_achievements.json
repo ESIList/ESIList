@@ -72,6 +72,21 @@
                     ]
                 }
             ]
+        },
+        {
+            "id": "cauri",
+            "name": "UNBALANCED SHIT",
+            "description": "Beat the Cauri's Favourite Pack",
+            "icon": "🤡",
+            "points": 25,
+            "rules": [
+                {
+                    "type": "completed_packs",
+                    "packs": [
+                        "cauri"
+                    ]
+                }
+            ]
         }
     ],
     "awards": []
