@@ -1,5 +1,10 @@
 [
     {
+        "date": "06-12-2026",
+        "message": "• Placed DESTINATION 19 at #86, above PROTEUS and below MAKE IT DROP, with a list requirement of 70%<br>• Placed DEVILS DISCO at #117, above MEMORIES III and below MIZURETA, with a list requirement of 70%.",
+        "featured": false
+    },
+    {
         "date": "04-12-2026",
         "message": "• Release of ESILIST v2.3.0.<br>• Added Packs.<br>• Fixed Position History Bugs.",
         "featured": true
