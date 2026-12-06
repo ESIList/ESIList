@@ -11,6 +11,12 @@
             "name": "Sonic Wave Pack",
             "description": "Levels that are remakes of Sonic Wave, including itself.",
             "color": "#5087FF"
+        },
+        {
+            "id": "sonic_series",
+            "name": "Sonic Series",
+            "description": "The name says everything",
+            "color": "#5087FF"
         }
     ]
 }
