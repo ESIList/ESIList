@@ -17,6 +17,12 @@
             "name": "Sonic Series",
             "description": "The name says everything.",
             "color": "#52ffb4"
+        },
+        {
+            "id": "trilogy",
+            "name": "The Trilogy",
+            "description": "-",
+            "color": "#5087FF"
         }
     ]
 }
