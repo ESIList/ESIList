@@ -29,6 +29,12 @@
             "name": "Cauri's Favourites",
             "description": "Levels that cauri has liked the most.",
             "color": "#8052ff"
+        },
+        {
+            "id": "itzniw",
+            "name": "Itzniw's Favourites",
+            "description": "Levels thaat itzniw has liked the most.",
+            "color": "#5087FF"
         }
     ]
 }
