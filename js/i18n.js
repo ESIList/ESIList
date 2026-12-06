@@ -369,6 +369,7 @@ const spanish = {
     "Level points": "Puntos de niveles",
     "Verified levels": "Niveles verificados",
     "Completed levels": "Niveles completados",
+    "Total levels completed": "Total de niveles completados",
     "Progress entries": "Progresos",
     "All Players Comparison": "Comparativa de jugadores",
     "All players": "Todos los jugadores",

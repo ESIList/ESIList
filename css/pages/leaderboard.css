@@ -236,7 +236,7 @@
 }
 .player-stat-grid {
     display: grid;
-    grid-template-columns: minmax(7rem, max-content);
+    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
     gap: 0.65rem;
 }
 .player-stat-grid > div {

@@ -135,8 +135,20 @@ export default {
 
                         <div class="player-stat-grid">
                             <div>
-                                <span>{{ $t('Completed levels') }}</span>
+                                <span>{{ $t('Total levels completed') }}</span>
                                 <strong>{{ completedLevelCount }}</strong>
+                            </div>
+                            <div>
+                                <span>{{ $t('Verified levels') }}</span>
+                                <strong>{{ entry.verified.length }}</strong>
+                            </div>
+                            <div>
+                                <span>{{ $t('Completed levels') }}</span>
+                                <strong>{{ entry.completed.length }}</strong>
+                            </div>
+                            <div>
+                                <span>{{ $t('Achievement points') }}</span>
+                                <strong>{{ localize(entry.achievementPoints) }}</strong>
                             </div>
                         </div>
 
