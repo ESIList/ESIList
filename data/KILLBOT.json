@@ -32,5 +32,8 @@
             "reason": "Placed MAYHEM at #2"
         }
     ],
-    "records": []
+    "records": [],
+    "packs": [
+        "cauri"
+    ]
 }
