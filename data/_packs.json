@@ -23,6 +23,12 @@
             "name": "The Trilogy",
             "description": "-",
             "color": "#ff0000"
+        },
+        {
+            "id": "cauri",
+            "name": "Cauri's Favourites",
+            "description": "Levels that cauri has liked the most.",
+            "color": "#8052ff"
         }
     ]
 }
