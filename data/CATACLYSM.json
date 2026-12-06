@@ -106,5 +106,8 @@
             "percent": 100,
             "hz": 240
         }
+    ],
+    "packs": [
+        "trilogy"
     ]
 }
