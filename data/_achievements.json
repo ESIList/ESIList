@@ -25,6 +25,21 @@
                     ]
                 }
             ]
+        },
+        {
+            "id": "sonicpack",
+            "name": "SONIC SPEED",
+            "description": "Beat the Sonic Series Pack",
+            "icon": "⚡",
+            "points": 20,
+            "rules": [
+                {
+                    "type": "completed_packs",
+                    "packs": [
+                        "sonic_series"
+                    ]
+                }
+            ]
         }
     ],
     "awards": []
