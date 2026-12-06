@@ -87,6 +87,21 @@
                     ]
                 }
             ]
+        },
+        {
+            "id": "itzniw",
+            "name": "-",
+            "description": "Beat the Itzniw's Favourite Pack.",
+            "icon": "🤙",
+            "points": 50,
+            "rules": [
+                {
+                    "type": "completed_packs",
+                    "packs": [
+                        "itzniw"
+                    ]
+                }
+            ]
         }
     ],
     "awards": []
