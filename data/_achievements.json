@@ -44,7 +44,7 @@
         {
             "id": "sonicwave",
             "name": "THE SAME EVERYTIME",
-            "description": "Beat the Sonic Wave Pack",
+            "description": "Beat the Sonic Wave Pack.",
             "icon": "🌊",
             "points": 50,
             "rules": [
