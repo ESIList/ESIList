@@ -9,6 +9,25 @@ import { getLevelRoute, getPlayerRoute } from '../route-paths.mjs';
 
 let chart = null;
 let globalChart = null;
+let chartLibrariesPromise;
+
+function loadScript(src) {
+    return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = src;
+        script.onload = resolve;
+        script.onerror = () => reject(new Error(`Failed to load ${src}.`));
+        document.head.append(script);
+    });
+}
+
+function loadChartLibraries() {
+    if (!chartLibrariesPromise) {
+        chartLibrariesPromise = loadScript('https://cdn.jsdelivr.net/npm/chart.js')
+            .then(() => loadScript('https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns'));
+    }
+    return chartLibrariesPromise;
+}
 
 function normalizeLeaderboardFilter(value) {
     return String(value).trim().toLowerCase();
@@ -619,7 +638,11 @@ export default {
 
     async mounted() {
         try {
-            const [achievements, profiles] = await Promise.all([fetchAchievements(), fetchPlayerProfiles()]);
+            const [achievements, profiles] = await Promise.all([
+                fetchAchievements(),
+                fetchPlayerProfiles(),
+                loadChartLibraries(),
+            ]);
             if (!achievements) throw new Error('Achievement data could not be loaded.');
             if (!profiles) throw new Error('Player profile data could not be loaded.');
             const [leaderboard, err, allLevels, totalLevelCount] = await fetchLeaderboard(undefined, achievements);

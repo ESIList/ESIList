@@ -413,8 +413,10 @@ export default {
     async mounted() {
         document.addEventListener("click", this.closeFilters);
 
-        this.list = await fetchList() || [];
-        this.editors = await fetchEditors();
+        [this.list, this.editors] = await Promise.all([
+            fetchList().then((list) => list || []),
+            fetchEditors(),
+        ]);
 
         this.loading = false;
 
