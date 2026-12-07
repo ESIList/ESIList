@@ -1,0 +1,28 @@
+{
+    "id": 116579233,
+    "name": "BOSON",
+    "subtitle": "adrenalina",
+    "author": "ZeroSR",
+    "verifier": "itzniw",
+    "aredl": "#1467",
+    "verificationDate": "2026-12-06",
+    "packs": [],
+    "filters": [
+        "timings",
+        "fast-paced",
+        "learny",
+        "long",
+        "2.2"
+    ],
+    "verification": "https://youtu.be/OGpZIjDiEt4",
+    "percentToQualify": "100",
+    "positionHistory": [
+        {
+            "date": "07-12-2026",
+            "change": null,
+            "position": 78,
+            "reason": "Added to the List"
+        }
+    ],
+    "records": []
+}

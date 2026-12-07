@@ -108,6 +108,12 @@
             "change": -1,
             "position": 125,
             "reason": "Placed DESTINATION 19 at #86"
+        },
+        {
+            "date": "07-12-2026",
+            "change": -1,
+            "position": 126,
+            "reason": "Placed BOSON at #78"
         }
     ],
     "records": [
