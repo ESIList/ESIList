@@ -1,6 +1,11 @@
 [
     {
         "date": "07-12-2026",
+        "message": "• Release of ESILIST v2.3.1.<br>• Improved Profiles.<br>• Working on something...",
+        "featured": true
+    },
+    {
+        "date": "07-12-2026",
         "message": "• Placed BOSON at #78, above ALLEGIANCE and below THE FLAWLESS, with a list requirement of 70%.<br>• Added the Following Packs with their Achievements: Sonic Wave Pack, Sonic Series, The Trilogy, Cauri's Favourites and Itzniw's Favourites.",
         "featured": false
     },
