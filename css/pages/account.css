@@ -1,0 +1,349 @@
+.page-account {
+    grid-column: 1 / -1;
+    min-width: 0;
+    min-height: calc(100vh - 5rem);
+    padding: 2rem 1rem 3rem;
+    background: var(--color-background);
+    color: var(--color-on-background);
+}
+
+.page-account-auth {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background:
+        radial-gradient(ellipse at 20% 42%, color-mix(in srgb, var(--color-primary) 11%, transparent), transparent 42%),
+        var(--color-background);
+}
+
+.account-content {
+    width: min(96rem, 100%);
+    margin-inline: auto;
+}
+
+.account-content-auth {
+    width: min(64rem, 100%);
+}
+
+.account-auth-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(22rem, 28rem);
+    align-items: center;
+    gap: clamp(2rem, 6vw, 5rem);
+}
+
+.account-auth-card {
+    width: min(28rem, 100%);
+    padding: 1.6rem;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 14%, var(--color-background-hover));
+    border-radius: 1rem;
+    background: var(--color-surface);
+    box-shadow: 0 1.5rem 4rem rgba(20, 12, 35, 0.12);
+}
+
+.account-auth-welcome {
+    min-width: 0;
+}
+
+.account-welcome-eyebrow {
+    margin-bottom: 0.8rem;
+    color: var(--color-primary);
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.account-auth-welcome h1 {
+    max-width: 11ch;
+    font-size: clamp(2.4rem, 4vw, 4rem);
+    line-height: 1.02;
+    letter-spacing: -0.06em;
+}
+
+.account-welcome-copy {
+    max-width: 34rem;
+    margin-top: 1rem;
+    color: var(--color-on-background);
+    font-size: 1.05rem;
+    line-height: 1.65;
+    opacity: 0.78;
+}
+
+.account-welcome-art {
+    position: relative;
+    display: grid;
+    min-height: 12rem;
+    margin-top: 0.75rem;
+    place-items: center;
+    overflow: hidden;
+}
+
+.account-art-orbit {
+    position: absolute;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 24%, transparent);
+    border-radius: 50%;
+}
+
+.account-art-orbit-one {
+    width: 15rem;
+    height: 7rem;
+    transform: rotate(-24deg);
+}
+
+.account-art-orbit-two {
+    width: 11rem;
+    height: 11rem;
+}
+
+.account-art-card {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    width: min(19rem, 90%);
+    padding: 1rem;
+    border: 1px solid color-mix(in srgb, var(--color-primary) 16%, var(--color-background-hover));
+    border-radius: 1rem;
+    background: var(--color-surface);
+    box-shadow: 0 1rem 2.5rem rgba(20, 12, 35, 0.14);
+    transform: rotate(-4deg);
+}
+
+.account-art-avatar {
+    display: grid;
+    width: 3.25rem;
+    height: 3.25rem;
+    flex: 0 0 auto;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--color-primary);
+    color: var(--color-on-primary);
+    font-size: 1.4rem;
+    font-weight: 800;
+}
+
+.account-art-lines {
+    display: grid;
+    flex: 1;
+    gap: 0.55rem;
+}
+
+.account-art-lines i {
+    height: 0.55rem;
+    border-radius: 999px;
+    background: var(--color-background-hover);
+}
+
+.account-art-lines i:first-child {
+    width: 72%;
+    background: color-mix(in srgb, var(--color-primary) 28%, var(--color-background-hover));
+}
+
+.account-art-badge {
+    width: 1.2rem;
+    height: 1.2rem;
+    flex: 0 0 auto;
+    border: 0.3rem solid color-mix(in srgb, var(--color-primary) 24%, var(--color-surface));
+    border-radius: 50%;
+    background: var(--color-primary);
+}
+
+.account-auth-form {
+    display: grid;
+    gap: 0.9rem;
+}
+
+.account-auth-form h2,
+.account-profile-preview h2,
+.account-user-summary h2 {
+    font-size: 1.2rem;
+}
+
+.account-auth-form label,
+.account-link-form label {
+    display: grid;
+    gap: 0.4rem;
+    font-weight: 700;
+}
+
+.account-auth-form input,
+.account-link-form select {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--color-background-hover);
+    border-radius: 0.45rem;
+    background: var(--color-background);
+    color: var(--color-on-background);
+    font: inherit;
+}
+
+.account-auth-actions {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+}
+
+.account-auth-actions button,
+.account-text-button,
+.account-admin-link {
+    width: fit-content;
+    border: 0;
+    padding: 0;
+    background: none;
+    color: var(--color-primary);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.account-hint {
+    color: var(--color-on-background);
+    font-size: 0.85rem;
+    opacity: 0.75;
+}
+
+.account-profile {
+    display: grid;
+    gap: 1rem;
+}
+
+.account-user-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--color-background-hover);
+    border-radius: 0.75rem;
+    background: var(--color-surface);
+}
+
+.account-user-summary p {
+    margin-top: 0.35rem;
+}
+
+.account-link-form {
+    width: min(32rem, 100%);
+    padding: 1.25rem;
+    border: 1px solid var(--color-background-hover);
+    border-radius: 0.75rem;
+    background: var(--color-surface);
+}
+
+.account-editor-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(22rem, 1.1fr);
+    align-items: start;
+    gap: 1.25rem;
+}
+
+.account-editor-form {
+    width: 100%;
+}
+
+.account-image-preview {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+}
+
+.account-image-preview img {
+    width: 4rem;
+    height: 4rem;
+    border: 2px solid var(--color-primary);
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.account-image-preview-banner img {
+    width: 100%;
+    height: auto;
+    max-height: 9rem;
+    border-radius: 0.5rem;
+    object-fit: cover;
+}
+
+.account-profile-preview {
+    position: sticky;
+    top: 1rem;
+    display: grid;
+    gap: 0.75rem;
+}
+
+.account-profile-preview .player-profile-card {
+    min-height: 8rem;
+}
+
+.account-profile-preview .player-identity {
+    align-items: center;
+}
+
+.account-preview-avatar {
+    display: grid;
+    width: 4rem;
+    height: 4rem;
+    flex: 0 0 auto;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--profile-accent);
+    color: #fff;
+    font-size: 1.5rem;
+    font-weight: 800;
+}
+
+.account-profile-preview .player-profile-links span {
+    display: inline-flex;
+    padding: 0.35rem 0.65rem;
+    border-radius: 999px;
+    background: var(--color-background-hover);
+}
+
+@media (max-width: 900px) {
+    .account-editor-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .account-profile-preview {
+        position: static;
+    }
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+    .page-account-auth {
+        align-items: center;
+        padding-block: 2rem;
+    }
+
+    .account-content-auth {
+        width: min(38rem, 100%);
+    }
+
+    .account-auth-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1.25rem;
+    }
+
+    .account-auth-welcome h1 {
+        max-width: 18ch;
+        font-size: clamp(1.8rem, 7vw, 2.6rem);
+    }
+
+    .account-welcome-copy {
+        margin-top: 0.6rem;
+        font-size: 0.95rem;
+    }
+
+    .account-welcome-art {
+        display: none;
+    }
+
+    .account-auth-card {
+        width: 100%;
+        padding: 1.25rem;
+    }
+}

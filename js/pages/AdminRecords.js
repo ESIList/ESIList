@@ -3,7 +3,7 @@ import filterRegistry, { normalizeFilterId } from '../components/List/Filters.js
 import { fetchAchievements, fetchLeaderboard, fetchList, fetchPacks, fetchPlayerProfiles, fetchRuns } from '../content.js';
 import { validateAchievementData, normalizeAchievementPlayer, calculatePlayerAchievements, achievementRuleTypes, getAchievementRules } from '../achievements.mjs';
 import { normalizePackValue, validatePackData } from '../packs.mjs';
-import { store } from '../main.js';
+import { store } from '../main.js?v=accounts-2';
 
 const levelNamePattern = /^[A-Za-z0-9][A-Za-z0-9 _'-]{0,99}$/;
 const achievementRuleDescriptions = {
@@ -234,10 +234,58 @@ export default {
                             </button>
                         </section>
                     </section>
+                    <section v-else-if="selectedCategory === 'account-links'" class="admin-records-site-settings">
+                        <h2>{{ $t('Player link requests') }}</h2>
+                        <p class="admin-records-hint">{{ $t('Review requests to link user accounts with leaderboard players.') }}</p>
+                        <p v-if="!pendingPlayerLinks.length && playerLinksLoaded" class="admin-records-hint">
+                            {{ $t('There are no pending player-link requests.') }}
+                        </p>
+                        <article v-for="request in pendingPlayerLinks" :key="request.id" class="admin-player-link-request">
+                            <div>
+                                <strong>{{ request.playerName }}</strong>
+                                <span>{{ request.email }}</span>
+                            </div>
+                            <div>
+                                <button
+                                    class="admin-records-button"
+                                    type="button"
+                                    :disabled="busy"
+                                    @click="resolvePlayerLink(request, 'approve')"
+                                >{{ $t('Approve') }}</button>
+                                <button
+                                    class="admin-records-button admin-records-button-danger"
+                                    type="button"
+                                    :disabled="busy"
+                                    @click="resolvePlayerLink(request, 'reject')"
+                                >{{ $t('Reject') }}</button>
+                            </div>
+                        </article>
+                    </section>
+                    <section v-else-if="selectedCategory === 'account-recovery'" class="admin-records-site-settings">
+                        <h2>{{ $t('Account recovery') }}</h2>
+                        <p class="admin-records-hint">{{ $t('Verify the requester through a trusted channel before issuing a reset link.') }}</p>
+                        <form class="admin-records-site-settings-form" @submit.prevent="createAccountRecoveryLink">
+                            <label>
+                                {{ $t('Account email') }}
+                                <input v-model.trim="recoveryEmail" type="email" autocomplete="email" required :disabled="busy">
+                            </label>
+                            <button class="admin-records-button" type="submit" :disabled="busy">
+                                {{ $t('Generate reset link') }}
+                            </button>
+                        </form>
+                        <label v-if="recoveryLink" class="admin-records-search">
+                            {{ $t('One-time password reset link') }}
+                            <input type="text" :value="recoveryLink" readonly @focus="$event.target.select()">
+                        </label>
+                        <p v-if="recoveryLink" class="admin-records-hint">
+                            {{ $t('This link expires in one hour. Share it privately with the verified user.') }}
+                        </p>
+                    </section>
                     <section v-else-if="selectedCategory === 'player-profiles'" class="admin-records-site-settings">
+                        <div class="admin-player-profiles-layout">
                         <form class="admin-player-profile-form" @submit.prevent="savePlayerProfile">
                             <h2>{{ $t('Player profiles') }}</h2>
-                            <p class="admin-records-hint">{{ $t('Choose a player to set their profile logo and accent color.') }}</p>
+                            <p class="admin-records-hint">{{ $t('Customize a player profile appearance and featured content.') }}</p>
                             <label>
                                 {{ $t('Player') }}
                                 <select
@@ -258,6 +306,24 @@ export default {
                                 {{ $t('Profile color') }}
                                 <input v-model="playerProfileDraft.color" type="color" :disabled="busy || !playerProfileColorEnabled">
                             </label>
+                            <label>
+                                {{ $t('Profile title') }}
+                                <input v-model="playerProfileDraft.title" type="text" maxlength="40" :disabled="busy || !playerProfileDraft.user">
+                            </label>
+                            <label>
+                                {{ $t('Profile bio') }}
+                                <textarea v-model="playerProfileDraft.bio" maxlength="280" rows="3" :disabled="busy || !playerProfileDraft.user"></textarea>
+                            </label>
+                            <label>
+                                {{ $t('Profile theme') }}
+                                <select v-model="playerProfileDraft.theme" :disabled="busy || !playerProfileDraft.user">
+                                    <option value="classic">{{ $t('Classic') }}</option>
+                                    <option value="aurora">{{ $t('Aurora') }}</option>
+                                    <option value="sunset">{{ $t('Sunset') }}</option>
+                                    <option value="forest">{{ $t('Forest') }}</option>
+                                    <option value="midnight">{{ $t('Midnight') }}</option>
+                                </select>
+                            </label>
                             <label class="admin-player-profile-file">
                                 {{ $t('Profile logo') }}
                                 <input
@@ -265,6 +331,15 @@ export default {
                                     accept="image/png,image/jpeg,image/webp"
                                     :disabled="busy || !playerProfileDraft.user"
                                     @change="selectPlayerLogo"
+                                >
+                            </label>
+                            <label class="admin-player-profile-file">
+                                {{ $t('Profile banner') }}
+                                <input
+                                    type="file"
+                                    accept="image/png,image/jpeg,image/webp"
+                                    :disabled="busy || !playerProfileDraft.user"
+                                    @change="selectPlayerBanner"
                                 >
                             </label>
                             <p class="admin-records-hint">{{ $t('Use a PNG, JPEG, or WebP image up to 512 KB.') }}</p>
@@ -277,10 +352,144 @@ export default {
                                     :disabled="busy"
                                 >{{ $t('Remove logo') }}</button>
                             </div>
-                            <button class="admin-records-button" type="submit" :disabled="busy || playerLogoReading || !playerProfilesLoaded || !playerProfileDraft.user">
+                            <div v-if="playerBannerPreview" class="admin-player-profile-banner-preview">
+                                <img :src="playerBannerPreview" alt="">
+                                <button
+                                    class="admin-records-button admin-records-button-secondary"
+                                    type="button"
+                                    @click="clearPlayerBanner"
+                                    :disabled="busy"
+                                >{{ $t('Remove banner') }}</button>
+                            </div>
+                            <label>
+                                {{ $t('Profile links') }}
+                                <textarea v-model="playerProfileDraft.linksText" rows="4" :disabled="busy || !playerProfileDraft.user" :placeholder="$t('One per line: label | https://example.com')"></textarea>
+                            </label>
+                            <p class="admin-records-hint">{{ $t('Add up to five HTTPS links, one per line.') }}</p>
+                            <label>
+                                {{ $t('Featured achievements') }}
+                                <select v-model="playerProfileDraft.featuredAchievements" multiple size="4" :disabled="busy || !playerProfileDraft.user">
+                                    <option v-for="achievement in profileAchievements" :key="achievement.id" :value="achievement.id">{{ achievement.icon }} {{ achievement.name }}</option>
+                                </select>
+                            </label>
+                            <p class="admin-records-hint">{{ $t('Select up to three achievements and levels.') }}</p>
+                            <label>
+                                {{ $t('Featured levels') }}
+                                <select v-model="playerProfileDraft.featuredLevels" multiple size="5" :disabled="busy || !playerProfileDraft.user">
+                                    <option v-for="level in levelEntries" :key="level.name" :value="level.name">#{{ level.rank }} {{ level.name }}</option>
+                                </select>
+                            </label>
+                            <fieldset class="admin-player-profile-sections">
+                                <legend>{{ $t('Profile sections') }}</legend>
+                                <div v-for="(section, index) in orderedPlayerProfileSections" :key="section.id" class="admin-player-profile-section">
+                                    <label class="admin-records-featured">
+                                        <input v-model="playerProfileDraft.visibleSections[section.id]" type="checkbox" :disabled="busy || !playerProfileDraft.user">
+                                        {{ $t(section.label) }}
+                                    </label>
+                                    <div>
+                                        <button class="admin-records-button admin-records-button-secondary" type="button" :aria-label="$t('Move section up')" :disabled="busy || index === 0" @click="movePlayerProfileSection(index, -1)">↑</button>
+                                        <button class="admin-records-button admin-records-button-secondary" type="button" :aria-label="$t('Move section down')" :disabled="busy || index === orderedPlayerProfileSections.length - 1" @click="movePlayerProfileSection(index, 1)">↓</button>
+                                    </div>
+                                </div>
+                            </fieldset>
+                            <button class="admin-records-button" type="submit" :disabled="busy || playerLogoReading || playerBannerReading || !playerProfilesLoaded || !playerProfileDraft.user">
                                 {{ $t('Save player profile') }}
                             </button>
                         </form>
+                        <aside class="admin-player-profile-live-preview" aria-labelledby="admin-player-profile-preview-heading">
+                            <div class="admin-player-profile-preview-heading">
+                                <div>
+                                    <h2 id="admin-player-profile-preview-heading">{{ $t('Live profile preview') }}</h2>
+                                    <p>{{ $t('Preview updates as you edit the profile.') }}</p>
+                                </div>
+                                <span>{{ $t('Preview') }}</span>
+                            </div>
+                            <p class="admin-records-hint">{{ $t('Profile statistics are examples; appearance and selected sections are live.') }}</p>
+                            <p v-if="!playerProfileDraft.user" class="admin-player-profile-preview-empty">
+                                {{ $t('Select a player to preview their profile.') }}
+                            </p>
+                            <div v-else class="admin-player-profile-preview-window">
+                                <button class="mobile-board-button" type="button" disabled>← {{ $t('All players') }}</button>
+                                <section
+                                    class="player-profile-card admin-player-profile-preview-card"
+                                    :class="[playerProfilePreviewThemeClass, { 'has-profile-banner': playerBannerPreview }]"
+                                    :style="playerProfilePreviewStyle"
+                                >
+                                    <div class="player-identity">
+                                        <img v-if="playerLogoPreview" class="player-profile-logo" :src="playerLogoPreview" alt="">
+                                        <div v-else class="admin-player-profile-preview-avatar" aria-hidden="true">{{ playerProfileDraft.user.slice(0, 1).toUpperCase() }}</div>
+                                        <div class="player-identity-details">
+                                            <h1>{{ playerProfileDraft.user }}</h1>
+                                            <p v-if="playerProfileDraft.title.trim()" class="player-profile-title">{{ playerProfileDraft.title }}</p>
+                                            <span class="player-rank-badge">#1 {{ $t('Rank') }}</span>
+                                            <p v-if="playerProfileDraft.bio.trim()" class="player-profile-bio">{{ playerProfileDraft.bio }}</p>
+                                            <nav v-if="playerProfilePreviewLinks.length" class="player-profile-links" :aria-label="$t('Profile links')">
+                                                <span v-for="(link, index) in playerProfilePreviewLinks" :key="index">{{ link.label }}</span>
+                                            </nav>
+                                        </div>
+                                    </div>
+                                    <div class="player-total-card">
+                                        <span>{{ $t('Total points') }}</span>
+                                        <strong>1,234.567</strong>
+                                    </div>
+                                </section>
+                                <section
+                                    v-if="playerProfilePreviewAchievements.length || playerProfilePreviewLevels.length"
+                                    class="player-profile-featured"
+                                >
+                                    <h3>{{ $t('Featured') }}</h3>
+                                    <div v-if="playerProfilePreviewAchievements.length" class="player-profile-featured-achievements">
+                                        <span v-for="achievement in playerProfilePreviewAchievements" :key="achievement.id">
+                                            {{ achievement.icon }} {{ achievement.name }}
+                                        </span>
+                                    </div>
+                                    <div v-if="playerProfilePreviewLevels.length" class="player-profile-featured-levels">
+                                        <span v-for="level in playerProfilePreviewLevels" :key="level.name">#{{ level.rank }} {{ level.name }}</span>
+                                    </div>
+                                </section>
+                                <template v-for="section in visiblePlayerProfileSections" :key="section.id">
+                                    <div v-if="section.id === 'summary'" class="player-summary-grid">
+                                        <section class="player-summary-stat">
+                                            <span>{{ $t('Levels completed') }}</span>
+                                            <strong>67</strong>
+                                            <p>{{ $t('Preview') }}</p>
+                                        </section>
+                                        <section class="player-summary-stat">
+                                            <span>{{ $t('Achievement points') }}</span>
+                                            <strong>150</strong>
+                                            <p>{{ $t('Preview') }}</p>
+                                        </section>
+                                    </div>
+                                    <div v-else-if="section.id === 'graph'" class="graph-container admin-player-profile-preview-graph" role="img" :aria-label="$t('Points graph preview')">
+                                        <span v-for="(height, index) in [24, 43, 35, 58, 49, 73, 64, 88, 78]" :key="index" :style="{ height: height + '%' }"></span>
+                                    </div>
+                                    <details v-else-if="section.id === 'achievements'" class="player-profile-disclosure" open>
+                                        <summary class="player-disclosure-summary"><h2>{{ $t('Achievements') }}</h2></summary>
+                                        <div class="player-disclosure-content admin-player-profile-preview-items">
+                                            <span v-for="achievement in playerProfilePreviewAchievements" :key="achievement.id">
+                                                {{ achievement.icon }} {{ achievement.name }}
+                                            </span>
+                                            <p v-if="!playerProfilePreviewAchievements.length" class="player-detail-empty">{{ $t('Achievements will appear here.') }}</p>
+                                        </div>
+                                    </details>
+                                    <details v-else-if="section.id === 'packs'" class="player-profile-disclosure" open>
+                                        <summary class="player-disclosure-summary"><h2>{{ $t('Pack progress') }}</h2></summary>
+                                        <div class="admin-player-profile-preview-pack">
+                                            <span>{{ $t('Sample pack') }}</span>
+                                            <strong>8/10 {{ $t('levels completed') }}</strong>
+                                        </div>
+                                    </details>
+                                    <details v-else-if="section.id === 'levels'" class="player-profile-disclosure" open>
+                                        <summary class="player-disclosure-summary"><h2>{{ $t('Level browser') }}</h2></summary>
+                                        <div class="admin-player-profile-preview-items">
+                                            <span v-for="level in playerProfilePreviewLevels" :key="level.name">#{{ level.rank }} {{ level.name }}</span>
+                                            <span v-if="!playerProfilePreviewLevels.length">#1 {{ $t('Sample level') }}</span>
+                                        </div>
+                                    </details>
+                                </template>
+                            </div>
+                        </aside>
+                        </div>
                     </section>
                     <section v-else-if="selectedCategory === 'packs'" class="admin-records-packs">
                         <div class="admin-pack-layout">
@@ -778,8 +987,8 @@ export default {
     `,
     data: () => ({
         recordsApiUrl: recordsApiUrl.replace(/\/$/, ''),
-        token: sessionStorage.getItem('records-admin-token') || '',
-        authorized: Boolean(sessionStorage.getItem('records-admin-token')),
+        token: store.account.role === 'admin' ? store.account.token : '',
+        authorized: store.account.role === 'admin',
         username: '',
         password: '',
         categories: [
@@ -787,6 +996,8 @@ export default {
             { id: 'records', label: 'Records' },
             { id: 'changelog', label: 'Changelog' },
             { id: 'site-settings', label: 'Site settings' },
+            { id: 'account-links', label: 'Player link requests' },
+            { id: 'account-recovery', label: 'Account recovery' },
             { id: 'player-profiles', label: 'Player profiles' },
             { id: 'packs', label: 'Packs' },
             { id: 'achievements', label: 'Achievements' },
@@ -841,11 +1052,37 @@ export default {
         siteSettingsLoaded: false,
         playerProfiles: { players: [] },
         playerProfilesLoaded: false,
-        playerProfileDraft: { user: '', color: '#999999' },
+        pendingPlayerLinks: [],
+        playerLinksLoaded: false,
+        recoveryEmail: '',
+        recoveryLink: '',
+        playerProfileDraft: {
+            user: '',
+            color: '#999999',
+            title: '',
+            bio: '',
+            theme: 'classic',
+            linksText: '',
+            featuredAchievements: [],
+            featuredLevels: [],
+            visibleSections: { summary: true, graph: true, achievements: true, packs: true, levels: true },
+            sectionOrder: ['summary', 'graph', 'achievements', 'packs', 'levels'],
+        },
+        profileAchievements: [],
+        playerProfileSections: [
+            { id: 'summary', label: 'Statistics' },
+            { id: 'graph', label: 'Points graph' },
+            { id: 'achievements', label: 'Achievements' },
+            { id: 'packs', label: 'Pack progress' },
+            { id: 'levels', label: 'Level browser' },
+        ],
         playerProfileColorEnabled: false,
         playerLogoUpload: null,
         playerLogoReading: false,
         removePlayerLogo: false,
+        playerBannerUpload: null,
+        playerBannerReading: false,
+        removePlayerBanner: false,
         achievementRuleTypes,
         achievementData: emptyAchievementData(),
         achievementDataLoaded: false,
@@ -922,6 +1159,53 @@ export default {
             if (this.removePlayerLogo) return '';
             return this.selectedPlayerProfile?.logo || '';
         },
+        playerBannerPreview() {
+            if (this.playerBannerUpload) return this.playerBannerUpload.dataUrl;
+            if (this.removePlayerBanner) return '';
+            return this.selectedPlayerProfile?.banner || '';
+        },
+        playerProfilePreviewLinks() {
+            return this.playerProfileDraft.linksText
+                .split(/\r?\n/)
+                .map((line) => {
+                    const separator = line.indexOf('|');
+                    return separator > 0
+                        ? { label: line.slice(0, separator).trim(), url: line.slice(separator + 1).trim() }
+                        : null;
+                })
+                .filter((link) => link?.label && link.url);
+        },
+        playerProfilePreviewAchievements() {
+            return this.playerProfileDraft.featuredAchievements
+                .map((id) => this.profileAchievements.find((achievement) => achievement.id === id))
+                .filter(Boolean);
+        },
+        playerProfilePreviewLevels() {
+            return this.playerProfileDraft.featuredLevels
+                .map((name) => this.levelEntries.find((level) =>
+                    level.name.toLocaleLowerCase() === name.toLocaleLowerCase(),
+                ))
+                .filter(Boolean);
+        },
+        visiblePlayerProfileSections() {
+            return this.orderedPlayerProfileSections.filter(({ id }) =>
+                this.playerProfileDraft.visibleSections[id],
+            );
+        },
+        playerProfilePreviewThemeClass() {
+            const theme = this.playerProfileDraft.theme;
+            return theme && theme !== 'classic' ? `player-profile-theme-${theme}` : '';
+        },
+        playerProfilePreviewStyle() {
+            return {
+                '--profile-accent': this.playerProfileColorEnabled
+                    ? this.playerProfileDraft.color
+                    : 'var(--color-primary)',
+                '--profile-cover': this.playerBannerPreview
+                    ? `url("${this.playerBannerPreview}")`
+                    : 'none',
+            };
+        },
         currentRecords() {
             return this.selectedCategory === 'verifications'
                 ? this.runForm.records
@@ -947,6 +1231,10 @@ export default {
             return override
                 ? override.granted
                 : this.playerAchievementResults.achievements.some((item) => item.id === this.selectedAchievementId);
+        },
+        orderedPlayerProfileSections() {
+            const sections = new Map(this.playerProfileSections.map((section) => [section.id, section]));
+            return this.playerProfileDraft.sectionOrder.map((id) => sections.get(id)).filter(Boolean);
         },
         playerAchievementResults() {
             if (!this.selectedAchievementPlayer) return { achievements: [], totalPoints: 0 };
@@ -1055,8 +1343,8 @@ export default {
                     method: 'POST',
                     body: JSON.stringify({ username: this.username, password: this.password }),
                 });
-                this.token = result.token;
-                sessionStorage.setItem('records-admin-token', this.token);
+                store.account.setSession(result.token, 'admin');
+                this.token = store.account.token;
                 this.authorized = true;
                 this.password = '';
                 if (this.categoryItems.length) {
@@ -1082,8 +1370,10 @@ export default {
             this.searchQuery = '';
             this.error = '';
             this.success = '';
+            if (category !== 'account-recovery') this.recoveryLink = '';
             if (category === 'changelog') await this.loadChangelog();
             if (category === 'site-settings') await this.loadSiteSettings();
+            if (category === 'account-links') await this.loadPlayerLinks();
             if (category === 'player-profiles') await this.loadPlayerProfiles();
             if (category === 'packs') await this.loadPacks();
             if (category === 'achievements') await this.loadAchievements();
@@ -1118,15 +1408,92 @@ export default {
                 this.busy = false;
             }
         },
+        async loadPlayerLinks() {
+            this.busy = true;
+            this.playerLinksLoaded = false;
+            try {
+                const result = await this.request('/api/admin/player-links');
+                this.pendingPlayerLinks = result.requests;
+                this.playerLinksLoaded = true;
+            } catch (error) {
+                this.error = error.message;
+            } finally {
+                this.busy = false;
+            }
+        },
+        async resolvePlayerLink(request, action) {
+            if (action === 'approve' && !this.knownPlayers.some((player) =>
+                player.toLocaleLowerCase() === request.playerName.toLocaleLowerCase(),
+            )) {
+                this.error = this.$t('The requested name is not in the leaderboard.');
+                this.success = '';
+                return;
+            }
+            this.busy = true;
+            this.error = '';
+            this.success = '';
+            try {
+                await this.request(`/api/admin/player-links/${encodeURIComponent(request.id)}`, {
+                    method: 'POST',
+                    body: JSON.stringify({ action }),
+                });
+                this.pendingPlayerLinks = this.pendingPlayerLinks.filter((item) => item.id !== request.id);
+                this.success = this.$t(action === 'approve' ? 'Player link approved.' : 'Player-link request rejected.');
+            } catch (error) {
+                this.error = error.message;
+            } finally {
+                this.busy = false;
+            }
+        },
+        async createAccountRecoveryLink() {
+            this.busy = true;
+            this.error = '';
+            this.success = '';
+            this.recoveryLink = '';
+            try {
+                const result = await this.request('/api/admin/account-recovery', {
+                    method: 'POST',
+                    body: JSON.stringify({ email: this.recoveryEmail }),
+                });
+                this.recoveryLink = result.link;
+                this.success = this.$t('Reset link generated. Verify the user before sharing it.');
+            } catch (error) {
+                this.error = error.message;
+            } finally {
+                this.busy = false;
+            }
+        },
         selectPlayerProfile() {
             const profile = this.playerProfiles.players.find(
                 (player) => player.user.toLocaleLowerCase() === this.playerProfileDraft.user.toLocaleLowerCase(),
             );
             this.playerProfileDraft.color = profile?.color || '#999999';
+            this.playerProfileDraft.title = profile?.title || '';
+            this.playerProfileDraft.bio = profile?.bio || '';
+            this.playerProfileDraft.theme = profile?.theme || 'classic';
+            this.playerProfileDraft.linksText = (profile?.links || [])
+                .map((link) => `${link.label} | ${link.url}`)
+                .join('\n');
+            this.playerProfileDraft.featuredAchievements = [...(profile?.featuredAchievements || [])];
+            this.playerProfileDraft.featuredLevels = [...(profile?.featuredLevels || [])];
+            const sectionIds = this.playerProfileSections.map(({ id }) => id);
+            this.playerProfileDraft.sectionOrder = profile?.sections
+                ? profile.sections.filter((id) => sectionIds.includes(id))
+                    .concat(sectionIds.filter((id) => !profile.sections.includes(id)))
+                : sectionIds;
+            this.playerProfileDraft.visibleSections = Object.fromEntries(sectionIds.map((id) => [
+                id,
+                profile?.hiddenSections
+                    ? !profile.hiddenSections.includes(id)
+                    : profile?.sections ? profile.sections.includes(id) : true,
+            ]));
             this.playerProfileColorEnabled = Boolean(profile?.color);
             this.playerLogoUpload = null;
             this.playerLogoReading = false;
             this.removePlayerLogo = false;
+            this.playerBannerUpload = null;
+            this.playerBannerReading = false;
+            this.removePlayerBanner = false;
         },
         async loadPlayerProfiles() {
             this.busy = true;
@@ -1135,6 +1502,9 @@ export default {
                 const profiles = await fetchPlayerProfiles();
                 if (!profiles) throw new Error(this.$t('Could not load player profiles.'));
                 this.playerProfiles = profiles;
+                const achievements = await fetchAchievements();
+                if (!achievements) throw new Error(this.$t('Could not load achievement data.'));
+                this.profileAchievements = achievements.achievements;
                 this.playerProfilesLoaded = true;
                 if (this.playerProfileDraft.user) this.selectPlayerProfile();
             } catch (error) {
@@ -1144,28 +1514,40 @@ export default {
                 this.busy = false;
             }
         },
-        playerLogoPath(user, extension, version) {
+        playerLogoPath(user, extension, version, imageType = 'logo') {
             const slug = user.toLocaleLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 70) || 'player';
             let hash = 2166136261;
             for (let index = 0; index < user.length; index += 1) {
                 hash = Math.imul(hash ^ user.charCodeAt(index), 16777619) >>> 0;
             }
-            return `assets/player-logos/${slug}-${hash.toString(36)}-${version}.${extension}`;
+            const directory = imageType === 'banner' ? 'player-banners' : 'player-logos';
+            return `assets/${directory}/${slug}-${hash.toString(36)}-${version}.${extension}`;
         },
         selectPlayerLogo(event) {
-            const file = event.target.files?.[0];
+            this.readPlayerProfileImage(event, 'logo');
+        },
+        clearPlayerLogo() {
             this.playerLogoUpload = null;
-            this.removePlayerLogo = false;
+            this.removePlayerLogo = Boolean(this.selectedPlayerProfile?.logo);
+            this.error = '';
+        },
+        selectPlayerBanner(event) {
+            this.readPlayerProfileImage(event, 'banner');
+        },
+        readPlayerProfileImage(event, imageType) {
+            const file = event.target.files?.[0];
+            if (imageType === 'banner') {
+                this.playerBannerUpload = null;
+                this.removePlayerBanner = false;
+            } else {
+                this.playerLogoUpload = null;
+                this.removePlayerLogo = false;
+            }
             if (!file) return;
 
-            const extensions = {
-                'image/png': 'png',
-                'image/jpeg': 'jpg',
-                'image/webp': 'webp',
-            };
+            const extensions = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
             const extension = extensions[file.type];
             if (!extension || file.size > 512 * 1024) {
-                this.playerLogoReading = false;
                 event.target.value = '';
                 this.error = this.$t('Use a PNG, JPEG, or WebP image up to 512 KB.');
                 this.success = '';
@@ -1173,36 +1555,57 @@ export default {
             }
 
             const selectedUser = this.playerProfileDraft.user;
-            this.playerLogoReading = true;
+            const setReading = (reading) => {
+                if (imageType === 'banner') this.playerBannerReading = reading;
+                else this.playerLogoReading = reading;
+            };
+            setReading(true);
             const reader = new FileReader();
             reader.onload = () => {
-                this.playerLogoReading = false;
+                setReading(false);
                 if (this.playerProfileDraft.user !== selectedUser) return;
                 const dataUrl = String(reader.result || '');
                 const content = dataUrl.split(',')[1];
                 if (!content) {
-                    this.error = this.$t('Could not read the selected logo.');
+                    this.error = this.$t('Could not read the selected image.');
                     this.success = '';
                     return;
                 }
-                this.playerLogoUpload = {
-                    path: this.playerLogoPath(selectedUser, extension, Date.now().toString(36)),
+                const upload = {
+                    path: this.playerLogoPath(selectedUser, extension, Date.now().toString(36), imageType),
                     content,
                     dataUrl,
                 };
+                if (imageType === 'banner') this.playerBannerUpload = upload;
+                else this.playerLogoUpload = upload;
                 this.error = '';
             };
             reader.onerror = () => {
-                this.playerLogoReading = false;
-                this.error = this.$t('Could not read the selected logo.');
+                setReading(false);
+                this.error = this.$t('Could not read the selected image.');
                 this.success = '';
             };
             reader.readAsDataURL(file);
         },
-        clearPlayerLogo() {
-            this.playerLogoUpload = null;
-            this.removePlayerLogo = Boolean(this.selectedPlayerProfile?.logo);
+        clearPlayerBanner() {
+            this.playerBannerUpload = null;
+            this.removePlayerBanner = Boolean(this.selectedPlayerProfile?.banner);
             this.error = '';
+        },
+        movePlayerProfileSection(index, offset) {
+            const target = index + offset;
+            if (target < 0 || target >= this.playerProfileDraft.sectionOrder.length) return;
+            const [section] = this.playerProfileDraft.sectionOrder.splice(index, 1);
+            this.playerProfileDraft.sectionOrder.splice(target, 0, section);
+        },
+        isValidProfileUrl(value) {
+            if (!/^https:\/\/[^\s]+$/i.test(value)) return false;
+            try {
+                const url = new URL(value);
+                return url.protocol === 'https:' && Boolean(url.hostname) && !url.username && !url.password;
+            } catch {
+                return false;
+            }
         },
         async savePlayerProfile() {
             const user = this.playerProfileDraft.user.trim();
@@ -1216,14 +1619,54 @@ export default {
                 this.success = '';
                 return;
             }
+            if (this.playerProfileDraft.featuredAchievements.length > 3 ||
+                this.playerProfileDraft.featuredLevels.length > 3) {
+                this.error = this.$t('Select up to three achievements and levels.');
+                this.success = '';
+                return;
+            }
+            const links = this.playerProfileDraft.linksText.split(/\r?\n/)
+                .map((line) => line.trim())
+                .filter(Boolean)
+                .map((line) => {
+                    const separator = line.indexOf('|');
+                    return separator < 0 ? null : {
+                        label: line.slice(0, separator).trim(),
+                        url: line.slice(separator + 1).trim(),
+                    };
+                });
+            if (links.length > 5 || links.some((link) =>
+                !link || !link.label || link.label.length > 30 ||
+                link.url.length > 300 || !this.isValidProfileUrl(link.url),
+            )) {
+                this.error = this.$t('Enter up to five valid HTTPS links using label | URL.');
+                this.success = '';
+                return;
+            }
 
             const currentProfile = this.selectedPlayerProfile;
             const profile = {
                 user,
                 ...(this.playerProfileColorEnabled ? { color: this.playerProfileDraft.color } : {}),
+                ...(this.playerProfileDraft.title.trim() ? { title: this.playerProfileDraft.title.trim() } : {}),
+                ...(this.playerProfileDraft.bio.trim() ? { bio: this.playerProfileDraft.bio.trim() } : {}),
+                ...(this.playerProfileDraft.theme !== 'classic' ? { theme: this.playerProfileDraft.theme } : {}),
+                ...(links.length ? { links } : {}),
+                sections: this.playerProfileDraft.sectionOrder,
+                hiddenSections: this.playerProfileSections
+                    .filter(({ id }) => !this.playerProfileDraft.visibleSections[id])
+                    .map(({ id }) => id),
+                ...(this.playerProfileDraft.featuredAchievements.length
+                    ? { featuredAchievements: this.playerProfileDraft.featuredAchievements }
+                    : {}),
+                ...(this.playerProfileDraft.featuredLevels.length
+                    ? { featuredLevels: this.playerProfileDraft.featuredLevels }
+                    : {}),
             };
             if (this.playerLogoUpload) profile.logo = `/${this.playerLogoUpload.path}`;
             else if (!this.removePlayerLogo && currentProfile?.logo) profile.logo = currentProfile.logo;
+            if (this.playerBannerUpload) profile.banner = `/${this.playerBannerUpload.path}`;
+            else if (!this.removePlayerBanner && currentProfile?.banner) profile.banner = currentProfile.banner;
 
             const players = this.playerProfiles.players
                 .filter((item) => item.user.toLocaleLowerCase() !== user.toLocaleLowerCase())
@@ -1240,10 +1683,20 @@ export default {
                     encoding: 'base64',
                 });
             }
+            if (this.playerBannerUpload) {
+                files.push({
+                    path: this.playerBannerUpload.path,
+                    content: this.playerBannerUpload.content,
+                    encoding: 'base64',
+                });
+            }
 
             const oldLogoPath = currentProfile?.logo?.replace(/^\//, '');
             const newLogoPath = profile.logo?.replace(/^\//, '');
-            const deletePaths = oldLogoPath && oldLogoPath !== newLogoPath ? [oldLogoPath] : [];
+            const oldBannerPath = currentProfile?.banner?.replace(/^\//, '');
+            const newBannerPath = profile.banner?.replace(/^\//, '');
+            const deletePaths = [oldLogoPath, oldBannerPath]
+                .filter((path, index) => path && path !== (index === 0 ? newLogoPath : newBannerPath));
             this.busy = true;
             this.error = '';
             this.success = '';
@@ -1256,6 +1709,8 @@ export default {
                 this.playerProfilesLoaded = true;
                 this.playerLogoUpload = null;
                 this.removePlayerLogo = false;
+                this.playerBannerUpload = null;
+                this.removePlayerBanner = false;
                 this.success = this.$t('Player profile saved.');
             } catch (error) {
                 this.error = error.message;
@@ -2496,7 +2951,7 @@ export default {
             }
         },
         logout() {
-            sessionStorage.removeItem('records-admin-token');
+            store.account.signOut();
             this.token = '';
             this.authorized = false;
             this.password = '';

@@ -10,5 +10,6 @@ export default [
     { path: '/packs', component: () => import('./pages/Packs.js') },
     { path: '/packs/:packId', component: () => import('./pages/PackDetail.js') },
     { path: '/records', component: () => import('./pages/AdminRecords.js') },
+    { path: '/account', component: () => import('./pages/Account.js?v=accounts-free-1') },
     { path: '/:levelSlug', name: 'level', component: () => import('./pages/List.js') },
 ];

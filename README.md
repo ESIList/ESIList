@@ -40,18 +40,27 @@ What are some common reasons for the website not loading?
 
 ### Admin Panel setup
 
-The Admin Panel tab uses a Cloudflare Worker to authenticate editors and commit level
-JSON files to this repository. The username, password, session signing key, and
-GitHub token must be Cloudflare Worker secrets; do not put them in the website
-JavaScript or commit them to the repository. The provided password is weak; set
-a unique, randomly generated password before making the editor available.
+The Admin Panel uses a Cloudflare Worker to authenticate the admin and commit
+changes to this repository. Public users can create an account and request
+access to a leaderboard profile. Accounts do not require email verification.
+An admin must approve each player link in **Player link requests** before the
+account can edit that profile. Regular accounts cannot access admin operations;
+the Worker checks the session role on every protected request.
 
 1. Create a fine-grained GitHub token restricted to `ESIList/ESIList` with
    **Contents: Read and write** permission.
-2. In `worker/wrangler.toml`, set `ADMIN_ALLOWED_ORIGIN` to the exact HTTPS
+2. Create the production D1 database and copy its ID into the top-level
+   `[[d1_databases]]` entry in `worker/wrangler.toml`:
+
+   ```powershell
+   npx wrangler@latest d1 create esilist-account-db
+   npx wrangler@latest d1 migrations apply esilist-account-db --remote --config worker/wrangler.toml
+   ```
+
+3. In `worker/wrangler.toml`, set `ADMIN_ALLOWED_ORIGIN` to the exact HTTPS
    origin serving the website. Do not include a path or trailing slash. Change
-   the rate limiter `namespace_id` to an integer unique to your Cloudflare account.
-3. From the repository root, authenticate Wrangler and set the service secrets:
+   the rate limiter `namespace_id` to a numeric string unique to your Cloudflare account.
+4. From the repository root, authenticate Wrangler and set the service secrets:
 
    ```powershell
    npx wrangler@latest login
@@ -63,21 +72,64 @@ a unique, randomly generated password before making the editor available.
 
    Set `ADMIN_USERNAME` to `ESILIST`, choose a strong `ADMIN_PASSWORD`, and use
    at least 32 random characters for `SESSION_SECRET`. Provide the token from
-   step 1 as `GITHUB_TOKEN`.
-4. Deploy the Worker:
+   step 1 as `GITHUB_TOKEN`. Keep all of these values out of the website bundle
+   and source control.
+5. Deploy the Worker:
 
    ```powershell
    npx wrangler@latest deploy --config worker/wrangler.toml
    ```
 
-5. Copy the deployed `workers.dev` URL into `recordsApiUrl` in
+6. Copy the deployed `workers.dev` URL into `recordsApiUrl` in
    `js/admin/config.js`, then publish the website.
+
+After deploying, users can register from **Sign in**, sign in immediately, and
+request their exact leaderboard name. Approve a request only after confirming
+the player identity through a trusted channel. Approved users can configure
+their own profile; those public profile changes are committed to the configured
+GitHub branch.
+
+Email addresses are used only as account identifiers; the system does not send
+or verify email. To help a user recover a password, confirm their identity
+outside the site, then use **Account recovery** in the Admin Panel to generate
+a one-time reset link. The link expires after one hour and invalidates the
+user's existing sessions after use. Share it privately.
+
+#### Local Admin Panel
+
+The local website can use a separate Worker and local D1 database instead of
+the deployed service. Copy `worker/.dev.vars.example` to `worker/.dev.vars`:
+
+```powershell
+Copy-Item worker/.dev.vars.example worker/.dev.vars
+```
+
+Fill in your own admin username and password, plus a session secret with at
+least 32 random characters. Keep `.dev.vars` private; it is ignored by Git. A
+GitHub token is only needed if you want local saves to commit changes.
+
+Run these commands from the repository root in separate terminals:
+
+```powershell
+npx.cmd --yes wrangler@latest d1 migrations apply esilist-account-db-local --local --config worker/wrangler.toml --env local
+npx.cmd --yes wrangler@latest dev --config worker/wrangler.toml --env local --ip 127.0.0.1 --port 8787
+python -m http.server 8765 --bind 127.0.0.1
+```
+
+Open `http://127.0.0.1:8765` (or `http://localhost:8765`). Local saves use the
+`main` branch when a GitHub token is configured, so they create real commits;
+change `GITHUB_BRANCH` in
+`worker/wrangler.toml`'s local environment if you want to test against another
+branch. The local Worker only allows loopback origins on port 8765; the
+production origin policy remains HTTPS-only.
 
 The login has an approximate limit of five attempts per IP per minute per
 Cloudflare location; it is not a substitute for a strong password. The editor
-has five sections: **Verifications** manages runs and progress for levels not
-yet on the list, while **Records** shows every listed level, including levels
-without records, and manages its completions and progress. **Achievements**
+includes **Verifications**, **Records**, **Changelog**, **Site settings**,
+**Player profiles**, **Packs**, and **Achievements**. **Verifications** manages
+runs and progress for levels not yet on the list, while **Records** shows every
+listed level, including levels without records, and manages its completions and
+progress. **Achievements**
 manages the public catalog, point values, automatic thresholds, and per-player
 grants, revocations, or restored automatic eligibility in `data/_achievements.json`.
 Automatic rules can use completed levels (including verified levels), verified
@@ -93,6 +145,10 @@ Automatic point and rank rules use the base leaderboard before achievement
 points are added, preventing circular eligibility. **Changelog** adds and removes dated updates
 displayed on the Changelog page. **Site settings** updates the version label
 shown in the header, stored in `data/_site_config.json`.
+**Player profiles** configures a player's logo, accent color, cover, title, bio,
+HTTPS links, theme, featured achievements and levels, and the visibility and
+order of profile sections. Uploaded profile images must be PNG, JPEG, or WebP
+files no larger than 512 KB.
 
 The public **Achievements** catalog is available from the **List** menu and
 shows each achievement's point value and earning rule. The comparator supports

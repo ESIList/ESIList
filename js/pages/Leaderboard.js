@@ -3,7 +3,7 @@ import { localize } from '../util.js';
 import { calculatePlayerAchievements } from '../achievements.mjs';
 import Spinner from '../components/Spinner.js';
 import filterRegistry, { resolveFilter } from "../components/List/Filters.js";
-import { store } from '../main.js';
+import { store } from '../main.js?v=accounts-2';
 import { getLevelRoute, getPlayerRoute } from '../route-paths.mjs';
 
 
@@ -159,7 +159,11 @@ export default {
                         <button class="mobile-board-button" type="button" @click="showGlobalGraph">
                             ← {{ $t('All players') }}
                         </button>
-                        <section class="player-profile-card" :style="profileCardStyle(entry.user)">
+                        <section
+                            class="player-profile-card"
+                            :class="[profileThemeClass(entry.user), { 'has-profile-banner': getPlayerProfile(entry.user)?.banner }]"
+                            :style="profileCardStyle(entry.user)"
+                        >
                             <div class="player-identity">
                                 <img
                                     v-if="getPlayerProfile(entry.user)?.logo"
@@ -169,7 +173,18 @@ export default {
                                 >
                                 <div class="player-identity-details">
                                     <h1>{{ entry.user }}</h1>
+                                    <p v-if="getPlayerProfile(entry.user)?.title" class="player-profile-title">{{ getPlayerProfile(entry.user).title }}</p>
                                     <span class="player-rank-badge">#{{ selected + 1 }} {{ $t('Rank') }}</span>
+                                    <p v-if="getPlayerProfile(entry.user)?.bio" class="player-profile-bio">{{ getPlayerProfile(entry.user).bio }}</p>
+                                    <nav v-if="getPlayerProfile(entry.user)?.links?.length" class="player-profile-links" :aria-label="$t('Profile links')">
+                                        <a
+                                            v-for="link in getPlayerProfile(entry.user).links"
+                                            :key="link.url"
+                                            :href="link.url"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                        >{{ link.label }}</a>
+                                    </nav>
                                 </div>
                             </div>
                             <div class="player-total-card">
@@ -178,7 +193,30 @@ export default {
                             </div>
                         </section>
 
-                        <div class="player-summary-grid">
+                        <section
+                            v-if="featuredAchievements(entry.user).length || featuredLevels(entry.user).length"
+                            class="player-profile-featured"
+                        >
+                            <h2>{{ $t('Featured') }}</h2>
+                            <div v-if="featuredAchievements(entry.user).length" class="player-profile-featured-achievements">
+                                <span v-for="achievement in featuredAchievements(entry.user)" :key="achievement.id">
+                                    {{ achievement.icon }} {{ achievement.name }}
+                                </span>
+                            </div>
+                            <div v-if="featuredLevels(entry.user).length" class="player-profile-featured-levels">
+                                <router-link
+                                    v-for="level in featuredLevels(entry.user)"
+                                    :key="level.level"
+                                    :to="getLevelRoute(level, allLevels)"
+                                >#{{ level.rank }} {{ level.level }}</router-link>
+                            </div>
+                        </section>
+
+                        <div
+                            v-if="isProfileSectionVisible(entry.user, 'summary')"
+                            class="player-summary-grid"
+                            :style="profileSectionStyle(entry.user, 'summary')"
+                        >
                             <section class="player-summary-stat">
                                 <span>{{ $t('Levels completed') }}</span>
                                 <strong>{{ completedLevelCount }}</strong>
@@ -205,11 +243,19 @@ export default {
                             </section>
                         </div>
 
-                        <div class="graph-container" v-if="entry.total > 0 && pointsOverTime.length > 0">
+                        <div
+                            class="graph-container"
+                            v-if="isProfileSectionVisible(entry.user, 'graph') && entry.total > 0 && pointsOverTime.length > 0"
+                            :style="profileSectionStyle(entry.user, 'graph')"
+                        >
                             <canvas id="pointsChart"></canvas>
                         </div>
 
-                        <details class="player-profile-disclosure player-achievements">
+                        <details
+                            v-if="isProfileSectionVisible(entry.user, 'achievements')"
+                            class="player-profile-disclosure player-achievements"
+                            :style="profileSectionStyle(entry.user, 'achievements')"
+                        >
                             <summary class="player-disclosure-summary">
                                 <h2 id="player-achievements-heading">{{ $t('Achievements') }}</h2>
                             </summary>
@@ -228,7 +274,11 @@ export default {
                             </div>
                         </details>
 
-                        <details v-if="activePackProgress.length" class="player-profile-disclosure player-packs">
+                        <details
+                            v-if="isProfileSectionVisible(entry.user, 'packs') && activePackProgress.length"
+                            class="player-profile-disclosure player-packs"
+                            :style="profileSectionStyle(entry.user, 'packs')"
+                        >
                             <summary class="player-disclosure-summary">
                                 <h2 id="player-packs-heading">{{ $t('Pack progress') }}</h2>
                             </summary>
@@ -246,7 +296,11 @@ export default {
                             </div>
                         </details>
 
-                        <details class="player-profile-disclosure player-level-disclosure">
+                        <details
+                            v-if="isProfileSectionVisible(entry.user, 'levels')"
+                            class="player-profile-disclosure player-level-disclosure"
+                            :style="profileSectionStyle(entry.user, 'levels')"
+                        >
                             <summary class="player-disclosure-summary">
                                 <h2>{{ $t('Level browser') }}</h2>
                             </summary>
@@ -696,7 +750,43 @@ export default {
         },
 
         profileCardStyle(playerName) {
-            return { '--profile-accent': this.getPlayerProfile(playerName)?.color || 'var(--color-primary)' };
+            const profile = this.getPlayerProfile(playerName);
+            return {
+                '--profile-accent': profile?.color || 'var(--color-primary)',
+                '--profile-cover': profile?.banner ? `url("${profile.banner}")` : 'none',
+            };
+        },
+
+        profileThemeClass(playerName) {
+            const theme = this.getPlayerProfile(playerName)?.theme;
+            return theme ? `player-profile-theme-${theme}` : '';
+        },
+
+        isProfileSectionVisible(playerName, sectionId) {
+            const profile = this.getPlayerProfile(playerName);
+            if (Array.isArray(profile?.hiddenSections)) return !profile.hiddenSections.includes(sectionId);
+            return !profile?.sections || profile.sections.includes(sectionId);
+        },
+
+        profileSectionStyle(playerName, sectionId) {
+            const sections = this.getPlayerProfile(playerName)?.sections ||
+                ['summary', 'graph', 'achievements', 'packs', 'levels'];
+            const index = sections.indexOf(sectionId);
+            return { order: index < 0 ? 2 : index + 2 };
+        },
+
+        featuredAchievements(playerName) {
+            const selectedIds = this.getPlayerProfile(playerName)?.featuredAchievements || [];
+            return this.entryAchievements.achievements.filter((achievement) => selectedIds.includes(achievement.id));
+        },
+
+        featuredLevels(playerName) {
+            const selectedLevels = this.getPlayerProfile(playerName)?.featuredLevels || [];
+            return selectedLevels
+                .map((name) => this.allLevels.find((level) =>
+                    level.level.toLocaleLowerCase() === name.toLocaleLowerCase(),
+                ))
+                .filter(Boolean);
         },
 
         formatLeaderboardDate(value) {

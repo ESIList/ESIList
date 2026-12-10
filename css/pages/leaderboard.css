@@ -10,6 +10,36 @@
     max-width: 80rem;
     margin: 0 auto;
 }
+.page-leaderboard.player-selected {
+    grid-template-columns: minmax(0, 1fr);
+}
+.page-leaderboard.player-selected .board-container {
+    display: none;
+}
+.page-leaderboard.player-selected .player {
+    width: min(100%, 68rem);
+    gap: 1.5rem;
+    padding: 0 1.5rem 2rem;
+    margin-inline: auto;
+}
+.page-leaderboard.player-selected .mobile-board-button {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 0.4rem;
+    padding: 0.6rem 0.85rem;
+    border: 1px solid var(--color-background-hover);
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-on-background);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+.page-leaderboard.player-selected .mobile-board-button:hover {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+}
 .page-leaderboard > div {
     overflow-y: auto;
 }
@@ -222,6 +252,38 @@
     background: var(--color-surface);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
 }
+.page-leaderboard.player-selected .player-profile-card {
+    min-height: 10rem;
+    padding: 1.75rem;
+}
+.player-profile-card.has-profile-banner {
+    background-image:
+        linear-gradient(90deg, rgba(14, 18, 24, 0.94), rgba(14, 18, 24, 0.56)),
+        var(--profile-cover);
+    background-position: center;
+    background-size: cover;
+    color: #fff;
+}
+.player-profile-theme-aurora {
+    background: linear-gradient(120deg, rgba(20, 145, 130, 0.22), var(--color-surface) 72%);
+}
+.player-profile-theme-sunset {
+    background: linear-gradient(120deg, rgba(238, 105, 74, 0.24), var(--color-surface) 72%);
+}
+.player-profile-theme-forest {
+    background: linear-gradient(120deg, rgba(70, 145, 83, 0.24), var(--color-surface) 72%);
+}
+.player-profile-theme-midnight {
+    background: linear-gradient(120deg, rgba(79, 87, 190, 0.28), var(--color-surface) 72%);
+}
+.player-profile-card.has-profile-banner.player-profile-theme-aurora,
+.player-profile-card.has-profile-banner.player-profile-theme-sunset,
+.player-profile-card.has-profile-banner.player-profile-theme-forest,
+.player-profile-card.has-profile-banner.player-profile-theme-midnight {
+    background-image:
+        linear-gradient(90deg, rgba(14, 18, 24, 0.94), rgba(14, 18, 24, 0.56)),
+        var(--profile-cover);
+}
 .player-identity {
     display: flex;
     align-items: center;
@@ -244,6 +306,11 @@
     border-radius: 50%;
     object-fit: cover;
 }
+.page-leaderboard.player-selected .player-profile-logo {
+    flex-basis: 5rem;
+    width: 5rem;
+    height: 5rem;
+}
 .player-rank-badge {
     display: inline-flex;
     margin-top: 0.45rem;
@@ -260,6 +327,62 @@
     border: 2px solid var(--player-logo-border, var(--color-primary));
     border-radius: 50%;
     object-fit: cover;
+}
+.player-profile-title,
+.player-profile-bio {
+    margin-top: 0.35rem;
+}
+.player-profile-title {
+    color: var(--profile-accent, var(--color-primary));
+    font-weight: 700;
+}
+.has-profile-banner .player-profile-title {
+    color: #fff;
+}
+.player-profile-bio {
+    max-width: 48rem;
+    overflow-wrap: anywhere;
+    opacity: 0.85;
+}
+.player-profile-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 0.55rem;
+}
+.player-profile-links a,
+.player-profile-featured-levels a {
+    color: var(--profile-accent, var(--color-primary));
+    font-weight: 700;
+}
+.has-profile-banner .player-profile-links a {
+    color: #fff;
+}
+.player-profile-featured {
+    display: grid;
+    gap: 0.65rem;
+    order: 1;
+    padding: 1rem;
+    border: 1px solid var(--color-background-hover);
+    border-radius: 0.75rem;
+    background: var(--color-surface);
+}
+.player-profile-featured h2 {
+    font-size: 1rem;
+}
+.player-profile-featured-achievements,
+.player-profile-featured-levels {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+.player-profile-featured-achievements span,
+.player-profile-featured-levels a {
+    padding: 0.4rem 0.65rem;
+    border: 1px solid var(--color-background-hover);
+    border-radius: 999px;
+    background: var(--color-background);
+    text-decoration: none;
 }
 .player-total-card {
     display: grid;
@@ -278,6 +401,9 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.65rem;
+}
+.page-leaderboard.player-selected .player-summary-grid {
+    gap: 0.85rem;
 }
 .player-summary-stat {
     display: grid;
@@ -493,6 +619,9 @@
     width: 100%;
     max-height: 200px;
 }
+.page-leaderboard.player-selected .graph-container canvas {
+    max-height: 280px;
+}
 
 /* Global comparison graph */
 .global-graph-container {
@@ -577,7 +706,23 @@
 
     .page-leaderboard .player {
         min-width: 0;
+        width: 100%;
         padding: 0 1rem 2rem;
+    }
+
+    .page-leaderboard.player-selected .player {
+        padding: 0 1rem 2rem;
+    }
+
+    .page-leaderboard.player-selected .player-profile-card {
+        min-height: 0;
+        padding: 1rem;
+    }
+
+    .page-leaderboard.player-selected .player-profile-logo {
+        flex-basis: 3.25rem;
+        width: 3.25rem;
+        height: 3.25rem;
     }
 
     .page-leaderboard .board tbody {

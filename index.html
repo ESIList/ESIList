@@ -36,9 +36,10 @@
         <link rel="stylesheet" type="text/css" href="/css/pages/roulette.css" />
         <link rel="stylesheet" type="text/css" href="/css/pages/changelog.css" />
         <link rel="stylesheet" type="text/css" href="/css/pages/admin-records.css" />
+        <link rel="stylesheet" type="text/css" href="/css/pages/account.css?v=6" />
         <script src="https://unpkg.com/vue@3.2.31/dist/vue.global.js"></script>
         <script src="https://unpkg.com/vue-router@4.0.14/dist/vue-router.global.prod.js"></script>
-        <script type="module" src="/js/main.js"></script>
+        <script type="module" src="/js/main.js?v=accounts-2"></script>
     </head>
     <body id="app">
         <header :class="{ dark: store.dark }" :data-theme="store.theme">
@@ -97,12 +98,18 @@
                 </div>
 
                 <div class="nav__actions">
-                    <router-link
-                        class="nav__tab"
-                        to="/records"
-                    >
+                    <router-link v-if="store.account.role === 'admin'" class="nav__tab" to="/records">
                         <span class="type-label-lg">{{ $t('Admin Panel') }}</span>
                     </router-link>
+                    <router-link v-else class="nav__tab" to="/account">
+                        <span class="type-label-lg">{{ store.account.role === 'user' ? $t('My profile') : $t('Sign in') }}</span>
+                    </router-link>
+                    <button
+                        v-if="store.account.role"
+                        class="nav__tab nav__account-logout"
+                        type="button"
+                        @click="store.account.signOut(); $router.push('/')"
+                    >{{ $t('Sign out') }}</button>
                     <details class="nav__theme-menu" name="site-navigation">
                         <summary class="nav__icon nav__theme-button" :aria-label="$t('Settings')" :title="$t('Settings')">
                             <svg class="nav__settings-icon" viewBox="0 0 24 24" aria-hidden="true">

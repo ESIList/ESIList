@@ -120,6 +120,13 @@
 .nav .nav__actions .nav__icon img {
     height: 1.5rem;
 }
+.nav .nav__actions .nav__account-logout {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
 .nav__theme-menu {
     position: relative;
     flex: 0 0 auto;

@@ -1,4 +1,4 @@
-import routes from './routes.js';
+import routes from './routes.js?v=accounts-free-1';
 import { translate } from './i18n.js';
 
 const themes = [
@@ -29,6 +29,55 @@ const initialLanguage = localStorage.getItem('language') === 'es' ? 'es' : 'en';
 
 document.body.dataset.theme = initialTheme;
 document.documentElement.lang = initialLanguage;
+
+function getSessionClaims(token) {
+    try {
+        const [payload] = token.split('.');
+        const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+        const claims = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')));
+        return claims.expiresAt > Math.floor(Date.now() / 1000) ? claims : null;
+    } catch {
+        return null;
+    }
+}
+
+const account = Vue.reactive({
+    token: '',
+    role: '',
+    claims: null,
+    initialize() {
+        const adminToken = sessionStorage.getItem('records-admin-token') || '';
+        const userToken = sessionStorage.getItem('account-token') || '';
+        const token = adminToken || userToken;
+        const claims = token ? getSessionClaims(token) : null;
+        if (!claims || (claims.role !== 'admin' && claims.role !== 'user')) {
+            sessionStorage.removeItem('records-admin-token');
+            sessionStorage.removeItem('account-token');
+            return;
+        }
+        this.token = token;
+        this.role = claims.role;
+        this.claims = claims;
+    },
+    setSession(token, role) {
+        const claims = getSessionClaims(token);
+        if (!claims || claims.role !== role) throw new Error('The session returned by the service is invalid.');
+        sessionStorage.removeItem('records-admin-token');
+        sessionStorage.removeItem('account-token');
+        sessionStorage.setItem(role === 'admin' ? 'records-admin-token' : 'account-token', token);
+        this.token = token;
+        this.role = role;
+        this.claims = claims;
+    },
+    signOut() {
+        sessionStorage.removeItem('records-admin-token');
+        sessionStorage.removeItem('account-token');
+        this.token = '';
+        this.role = '';
+        this.claims = null;
+    },
+});
+account.initialize();
 
 function boundedNumber(value, fallback, min, max) {
     const number = Number(value);
@@ -85,6 +134,7 @@ if (initialTheme === 'custom') applyCustomTheme(initialHue, initialShade);
 
 export const store = Vue.reactive({
     themes,
+    account,
     theme: initialTheme,
     keepTheme,
     language: initialLanguage,
@@ -174,6 +224,13 @@ app.config.globalProperties.$t = (message, values) =>
 const router = VueRouter.createRouter({
     history: VueRouter.createWebHistory(),
     routes,
+});
+
+router.beforeEach((to) => {
+    if (to.path === '/' && to.query.reset) {
+        return { path: '/account', query: to.query };
+    }
+    return true;
 });
 
 app.use(router);

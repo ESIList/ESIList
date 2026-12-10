@@ -4,6 +4,20 @@ import { applyPackProgress, validatePackData } from './packs.mjs';
 
 const dir = '/data';
 
+function isValidProfileLink(link) {
+    if (!link || Array.isArray(link) || typeof link !== 'object' ||
+        typeof link.label !== 'string' || !link.label.trim() || link.label.length > 30 ||
+        typeof link.url !== 'string' || link.url.length > 300 || !/^https:\/\/[^\s]+$/i.test(link.url)) {
+        return false;
+    }
+    try {
+        const url = new URL(link.url);
+        return url.protocol === 'https:' && Boolean(url.hostname) && !url.username && !url.password;
+    } catch {
+        return false;
+    }
+}
+
 export async function fetchList() {
     const listResult = await fetch(`${dir}/_list.json`);
     try {
@@ -111,7 +125,32 @@ export async function fetchPlayerProfiles() {
                 (player.color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(player.color)) ||
                 (player.logo !== undefined &&
                     (typeof player.logo !== 'string' ||
-                        !/^\/assets\/player-logos\/[a-z0-9][a-z0-9-]{0,99}\.(png|jpg|webp)$/.test(player.logo))),
+                        !/^\/assets\/player-logos\/[a-z0-9][a-z0-9-]{0,99}\.(png|jpg|webp)$/.test(player.logo))) ||
+                (player.banner !== undefined &&
+                    (typeof player.banner !== 'string' ||
+                        !/^\/assets\/player-banners\/[a-z0-9][a-z0-9-]{0,99}\.(png|jpg|webp)$/.test(player.banner))) ||
+                (player.title !== undefined && (typeof player.title !== 'string' || player.title.length > 40)) ||
+                (player.bio !== undefined && (typeof player.bio !== 'string' || player.bio.length > 280)) ||
+                (player.theme !== undefined && !['aurora', 'sunset', 'forest', 'midnight'].includes(player.theme)) ||
+                (player.links !== undefined &&
+                    (!Array.isArray(player.links) || player.links.length > 5 ||
+                        player.links.some((link) => !isValidProfileLink(link)))) ||
+                (player.sections !== undefined &&
+                    (!Array.isArray(player.sections) || player.sections.length > 5 ||
+                        player.sections.some((section) => !['summary', 'graph', 'achievements', 'packs', 'levels'].includes(section)) ||
+                        new Set(player.sections).size !== player.sections.length)) ||
+                (player.hiddenSections !== undefined &&
+                    (!Array.isArray(player.hiddenSections) || player.hiddenSections.length > 5 ||
+                        player.hiddenSections.some((section) => !['summary', 'graph', 'achievements', 'packs', 'levels'].includes(section)) ||
+                        new Set(player.hiddenSections).size !== player.hiddenSections.length)) ||
+                ['featuredAchievements', 'featuredLevels'].some((key) =>
+                    player[key] !== undefined &&
+                    (!Array.isArray(player[key]) || player[key].length > 3 ||
+                        player[key].some((value) => typeof value !== 'string' ||
+                            (key === 'featuredAchievements'
+                                ? !/^[a-z0-9][a-z0-9-]{0,59}$/.test(value)
+                                : !/^[A-Za-z0-9][A-Za-z0-9 _'-]{0,99}$/.test(value))) ||
+                        new Set(player[key]).size !== player[key].length)),
             )) {
             throw new Error('Invalid player profile data.');
         }

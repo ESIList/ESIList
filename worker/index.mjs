@@ -1,4 +1,10 @@
 import { validatePackData } from '../js/packs.mjs';
+import {
+    createSession,
+    getAuthenticatedAccount,
+    handleAccountRoute,
+    readSession,
+} from './account-auth.mjs';
 
 const textEncoder = new TextEncoder();
 const maxFileSize = 180_000;
@@ -11,6 +17,20 @@ function isValidChangelogDate(value) {
     return date.getUTCFullYear() === year &&
         date.getUTCMonth() === month - 1 &&
         date.getUTCDate() === day;
+}
+
+function isValidProfileLink(link) {
+    if (!link || Array.isArray(link) || typeof link !== 'object' ||
+        typeof link.label !== 'string' || !link.label.trim() || link.label.length > 30 ||
+        typeof link.url !== 'string' || link.url.length > 300 || !/^https:\/\/[^\s]+$/i.test(link.url)) {
+        return false;
+    }
+    try {
+        const url = new URL(link.url);
+        return url.protocol === 'https:' && Boolean(url.hostname) && !url.username && !url.password;
+    } catch {
+        return false;
+    }
 }
 
 function isValidAchievementData(value) {
@@ -94,18 +114,6 @@ function jsonResponse(body, status, corsHeaders) {
     });
 }
 
-function encodeBase64Url(bytes) {
-    let binary = '';
-    for (const byte of bytes) binary += String.fromCharCode(byte);
-    return btoa(binary).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
-}
-
-function decodeBase64Url(value) {
-    const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
-    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
-    return Uint8Array.from(atob(padded), (character) => character.charCodeAt(0));
-}
-
 function constantTimeEqual(left, right) {
     const leftBytes = textEncoder.encode(left);
     const rightBytes = textEncoder.encode(right);
@@ -116,53 +124,16 @@ function constantTimeEqual(left, right) {
     return difference === 0;
 }
 
-async function getSigningKey(secret) {
-    return crypto.subtle.importKey(
-        'raw',
-        textEncoder.encode(secret),
-        { name: 'HMAC', hash: 'SHA-256' },
-        false,
-        ['sign', 'verify'],
-    );
-}
-
-async function createSession(env) {
-    const payload = encodeBase64Url(textEncoder.encode(JSON.stringify({
-        expiresAt: Math.floor(Date.now() / 1000) + 60 * 60,
-    })));
-    const key = await getSigningKey(env.SESSION_SECRET);
-    const signature = new Uint8Array(await crypto.subtle.sign('HMAC', key, textEncoder.encode(payload)));
-    return `${payload}.${encodeBase64Url(signature)}`;
-}
-
-async function hasValidSession(request, env) {
-    const authorization = request.headers.get('Authorization') || '';
-    const token = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
-    const [payload, signature, extra] = token.split('.');
-    if (!payload || !signature || extra) return false;
-
-    try {
-        const key = await getSigningKey(env.SESSION_SECRET);
-        const valid = await crypto.subtle.verify(
-            'HMAC',
-            key,
-            decodeBase64Url(signature),
-            textEncoder.encode(payload),
-        );
-        if (!valid) return false;
-        const session = JSON.parse(new TextDecoder().decode(decodeBase64Url(payload)));
-        return Number.isInteger(session.expiresAt) && session.expiresAt > Math.floor(Date.now() / 1000);
-    } catch {
-        return false;
-    }
-}
-
 function getCorsHeaders(request, env) {
     const origin = request.headers.get('Origin');
-    if (!origin || origin !== env.ADMIN_ALLOWED_ORIGIN || !origin.startsWith('https://')) return null;
+    const isLocalOrigin = env.ALLOW_LOCAL_HTTP_ORIGIN === 'true' &&
+        /^http:\/\/(127\.0\.0\.1|localhost):8765$/.test(origin || '');
+    const isAllowedOrigin = origin === env.ADMIN_ALLOWED_ORIGIN || isLocalOrigin;
+    if (!origin || !isAllowedOrigin ||
+        (!origin.startsWith('https://') && !isLocalOrigin)) return null;
     return {
         'Access-Control-Allow-Origin': origin,
-        'Access-Control-Allow-Methods': 'POST, OPTIONS',
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
         'Access-Control-Allow-Headers': 'Authorization, Content-Type',
         'Access-Control-Max-Age': '600',
         Vary: 'Origin',
@@ -173,20 +144,20 @@ function parseAllowedFile(file) {
     if (!file || typeof file.path !== 'string' || typeof file.content !== 'string') {
         throw new Error('Each file must include a path and string content.');
     }
-    const isPlayerLogo = /^assets\/player-logos\/[a-z0-9][a-z0-9-]{0,99}\.(png|jpg|webp)$/.test(file.path);
-    if (isPlayerLogo) {
+    const isPlayerImage = /^assets\/player-(logos|banners)\/[a-z0-9][a-z0-9-]{0,99}\.(png|jpg|webp)$/.test(file.path);
+    if (isPlayerImage) {
         if (file.encoding !== 'base64' || file.content.length > 700_000 ||
             file.content.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(file.content)) {
-            throw new Error('Player logos must be valid base64 images no larger than 512 KB.');
+            throw new Error('Player profile images must be valid base64 images no larger than 512 KB.');
         }
         let bytes;
         try {
             bytes = Uint8Array.from(atob(file.content), (character) => character.charCodeAt(0));
         } catch {
-            throw new Error('Player logo data is invalid.');
+            throw new Error('Player profile image data is invalid.');
         }
         if (!bytes.length || bytes.length > 512 * 1024) {
-            throw new Error('Player logos must be no larger than 512 KB.');
+            throw new Error('Player profile images must be no larger than 512 KB.');
         }
         const extension = file.path.slice(file.path.lastIndexOf('.') + 1);
         const isPng = extension === 'png' &&
@@ -200,13 +171,13 @@ function parseAllowedFile(file) {
             String.fromCharCode(...bytes.slice(0, 4)) === 'RIFF' &&
             String.fromCharCode(...bytes.slice(8, 12)) === 'WEBP';
         if (!isPng && !isJpeg && !isWebp) {
-            throw new Error('Player logos must be valid PNG, JPEG, or WebP images.');
+            throw new Error('Player profile images must be valid PNG, JPEG, or WebP images.');
         }
         return file;
     }
 
     if (file.encoding !== undefined) {
-        throw new Error('Only player logo files can use base64 encoding.');
+        throw new Error('Only player profile images can use base64 encoding.');
     }
     const isList = file.path === 'data/_list.json';
     const isRunsList = file.path === 'data/runs/_runs.json';
@@ -265,14 +236,40 @@ function parseAllowedFile(file) {
         }
         const names = new Set();
         for (const player of parsed.players) {
+            const sectionIds = ['summary', 'graph', 'achievements', 'packs', 'levels'];
             if (!player || Array.isArray(player) || typeof player !== 'object' ||
                 typeof player.user !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9 _'-]{0,99}$/.test(player.user) ||
                 names.has(player.user.trim().toLowerCase()) ||
                 (player.color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(player.color)) ||
                 (player.logo !== undefined &&
                     (typeof player.logo !== 'string' ||
-                        !/^\/assets\/player-logos\/[a-z0-9][a-z0-9-]{0,99}\.(png|jpg|webp)$/.test(player.logo)))) {
-                throw new Error('Player profiles contain an invalid or duplicate player, color, or logo path.');
+                        !/^\/assets\/player-logos\/[a-z0-9][a-z0-9-]{0,99}\.(png|jpg|webp)$/.test(player.logo))) ||
+                (player.banner !== undefined &&
+                    (typeof player.banner !== 'string' ||
+                        !/^\/assets\/player-banners\/[a-z0-9][a-z0-9-]{0,99}\.(png|jpg|webp)$/.test(player.banner))) ||
+                (player.title !== undefined && (typeof player.title !== 'string' || player.title.length > 40)) ||
+                (player.bio !== undefined && (typeof player.bio !== 'string' || player.bio.length > 280)) ||
+                (player.theme !== undefined && !['aurora', 'sunset', 'forest', 'midnight'].includes(player.theme)) ||
+                (player.links !== undefined &&
+                    (!Array.isArray(player.links) || player.links.length > 5 ||
+                        player.links.some((link) => !isValidProfileLink(link)))) ||
+                (player.sections !== undefined &&
+                    (!Array.isArray(player.sections) || player.sections.length > sectionIds.length ||
+                        player.sections.some((section) => !sectionIds.includes(section)) ||
+                        new Set(player.sections).size !== player.sections.length)) ||
+                (player.hiddenSections !== undefined &&
+                    (!Array.isArray(player.hiddenSections) || player.hiddenSections.length > sectionIds.length ||
+                        player.hiddenSections.some((section) => !sectionIds.includes(section)) ||
+                        new Set(player.hiddenSections).size !== player.hiddenSections.length)) ||
+                ['featuredAchievements', 'featuredLevels'].some((key) =>
+                    player[key] !== undefined &&
+                    (!Array.isArray(player[key]) || player[key].length > 3 ||
+                        player[key].some((value) => typeof value !== 'string' ||
+                            (key === 'featuredAchievements'
+                                ? !/^[a-z0-9][a-z0-9-]{0,59}$/.test(value)
+                                : !/^[A-Za-z0-9][A-Za-z0-9 _'-]{0,99}$/.test(value))) ||
+                        new Set(player[key]).size !== player[key].length))) {
+                throw new Error('Player profiles contain invalid or duplicate player customization data.');
             }
             names.add(player.user.trim().toLowerCase());
         }
@@ -313,7 +310,7 @@ async function githubRequest(url, env, options = {}) {
     return body;
 }
 
-async function saveFiles(files, deletePaths, expectedIndexes, expectedChangelog, expectedAchievements, expectedPacks, env) {
+async function saveFiles(files, deletePaths, expectedIndexes, expectedChangelog, expectedAchievements, expectedPacks, env, expectedPlayerProfiles = null) {
     if (!env.GITHUB_TOKEN) throw new Error('The records service is missing its GitHub token.');
     const [owner, repository] = (env.GITHUB_REPOSITORY || '').split('/');
     if (!owner || !repository || !env.GITHUB_BRANCH) throw new Error('The GitHub repository is not configured.');
@@ -404,6 +401,20 @@ async function saveFiles(files, deletePaths, expectedIndexes, expectedChangelog,
             throw error;
         }
     }
+    if (expectedPlayerProfiles) {
+        const latestProfilesResponse = await githubRequest(
+            `${api}/contents/data/_players.json?ref=${branch}`,
+            env,
+        );
+        const latestProfiles = JSON.parse(new TextDecoder().decode(
+            Uint8Array.from(atob(latestProfilesResponse.content.replace(/\n/g, '')), (character) => character.charCodeAt(0)),
+        ));
+        if (JSON.stringify(latestProfiles) !== JSON.stringify(expectedPlayerProfiles)) {
+            const error = new Error('Player profiles changed while being edited.');
+            error.status = 422;
+            throw error;
+        }
+    }
     const fileEntries = await Promise.all(files.map(async ({ path, content, encoding }) => {
         const entry = { path, mode: '100644', type: 'blob' };
         if (encoding === 'base64') {
@@ -433,7 +444,8 @@ async function saveFiles(files, deletePaths, expectedIndexes, expectedChangelog,
             tree: treeEntries,
         }),
     });
-    const commitMessage = deletePaths.length && deletePaths[0].startsWith('assets/player-logos/')
+    const commitMessage = deletePaths.length &&
+        /^assets\/player-(logos|banners)\//.test(deletePaths[0])
         ? 'Update ESIList player profile'
         : deletePaths.length
             ? deletePaths[0].startsWith('data/runs/')
@@ -495,12 +507,159 @@ export default {
             if (!validUser || !validPassword) {
                 return jsonResponse({ error: 'Invalid credentials' }, 401, corsHeaders);
             }
-            return jsonResponse({ token: await createSession(env) }, 200, corsHeaders);
+            return jsonResponse({ token: await createSession(env, { role: 'admin' }) }, 200, corsHeaders);
+        }
+
+        const session = await readSession(request, env);
+        const accountResponse = await handleAccountRoute(request, url, env, corsHeaders, session);
+        if (accountResponse) return accountResponse;
+
+        if (url.pathname === '/api/account/profile' && request.method === 'POST') {
+            if (session?.role !== 'user') {
+                return jsonResponse({ error: 'Account access required.' }, 401, corsHeaders);
+            }
+            let account;
+            try {
+                account = await getAuthenticatedAccount(session, env);
+            } catch (error) {
+                return jsonResponse({ error: error.message }, 503, corsHeaders);
+            }
+            if (!account) return jsonResponse({ error: 'Your account session has expired.' }, 401, corsHeaders);
+
+            let rawBody;
+            try {
+                rawBody = await request.text();
+            } catch {
+                return jsonResponse({ error: 'Invalid request body.' }, 400, corsHeaders);
+            }
+            if (textEncoder.encode(rawBody).length > 2_000_000) {
+                return jsonResponse({ error: 'Request exceeds the 2 MB limit.' }, 413, corsHeaders);
+            }
+            let body;
+            try {
+                body = JSON.parse(rawBody);
+            } catch {
+                return jsonResponse({ error: 'Invalid request body.' }, 400, corsHeaders);
+            }
+            if (!body || Array.isArray(body) || typeof body !== 'object' ||
+                !body.profile || Array.isArray(body.profile) || typeof body.profile !== 'object') {
+                return jsonResponse({ error: 'A valid profile is required.' }, 400, corsHeaders);
+            }
+
+            try {
+                const link = await env.ACCOUNT_DB.prepare(
+                    'SELECT player_name FROM player_links WHERE account_id = ? AND status = ?',
+                ).bind(account.id, 'approved').first();
+                if (!link) return jsonResponse({ error: 'Your player link has not been approved.' }, 403, corsHeaders);
+                const playerName = link.player_name;
+                if (body.profile.user !== undefined &&
+                    String(body.profile.user).toLocaleLowerCase() !== playerName.toLocaleLowerCase()) {
+                    return jsonResponse({ error: 'You can only edit your approved player profile.' }, 403, corsHeaders);
+                }
+                const profileKeys = new Set([
+                    'user', 'color', 'logo', 'banner', 'title', 'bio', 'theme', 'links',
+                    'sections', 'hiddenSections', 'featuredAchievements', 'featuredLevels',
+                ]);
+                if (Object.keys(body.profile).some((key) => !profileKeys.has(key)) ||
+                    (body.removeLogo !== undefined && typeof body.removeLogo !== 'boolean') ||
+                    (body.removeBanner !== undefined && typeof body.removeBanner !== 'boolean') ||
+                    (body.removeLogo && body.logoUpload) || (body.removeBanner && body.bannerUpload)) {
+                    return jsonResponse({ error: 'The profile update contains unsupported fields.' }, 400, corsHeaders);
+                }
+                if (!env.GITHUB_TOKEN) throw new Error('The records service is missing its GitHub token.');
+                const [owner, repository] = (env.GITHUB_REPOSITORY || '').split('/');
+                if (!owner || !repository || !env.GITHUB_BRANCH) {
+                    throw new Error('The GitHub repository is not configured.');
+                }
+                const api = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}`;
+                const branch = encodeURIComponent(env.GITHUB_BRANCH);
+                const currentResponse = await githubRequest(
+                    `${api}/contents/data/_players.json?ref=${branch}`,
+                    env,
+                );
+                const currentProfiles = JSON.parse(new TextDecoder().decode(
+                    Uint8Array.from(atob(currentResponse.content.replace(/\n/g, '')), (character) => character.charCodeAt(0)),
+                ));
+                if (!Array.isArray(currentProfiles.players)) {
+                    throw new Error('The player profile file is invalid.');
+                }
+                parseAllowedFile({
+                    path: 'data/_players.json',
+                    content: JSON.stringify(currentProfiles),
+                });
+                const currentProfile = currentProfiles.players.find((item) =>
+                    item.user.toLocaleLowerCase() === playerName.toLocaleLowerCase(),
+                );
+                const profile = { ...body.profile, user: playerName };
+                delete profile.logo;
+                delete profile.banner;
+                const files = [];
+                const deletePaths = [];
+                const createImage = (upload, kind) => {
+                    if (!upload) return null;
+                    if (Array.isArray(upload) || typeof upload !== 'object' ||
+                        !['png', 'jpg', 'webp'].includes(upload.extension) ||
+                        typeof upload.content !== 'string') {
+                        throw new Error('Profile images must be PNG, JPEG, or WebP.');
+                    }
+                    const slug = playerName.toLocaleLowerCase()
+                        .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'player';
+                    const path = `assets/player-${kind}/${slug}-${crypto.randomUUID().slice(0, 12)}.${upload.extension}`;
+                    const file = parseAllowedFile({ path, content: upload.content, encoding: 'base64' });
+                    files.push(file);
+                    return `/${path}`;
+                };
+                const logo = createImage(body.logoUpload, 'logos');
+                const banner = createImage(body.bannerUpload, 'banners');
+                if (logo) profile.logo = logo;
+                else if (body.removeLogo) {
+                    if (currentProfile?.logo) deletePaths.push(currentProfile.logo.replace(/^\//, ''));
+                } else if (currentProfile?.logo) profile.logo = currentProfile.logo;
+                if (banner) profile.banner = banner;
+                else if (body.removeBanner) {
+                    if (currentProfile?.banner) deletePaths.push(currentProfile.banner.replace(/^\//, ''));
+                } else if (currentProfile?.banner) profile.banner = currentProfile.banner;
+                if ((logo || body.removeLogo) && currentProfile?.logo && currentProfile.logo !== profile.logo) {
+                    const oldPath = currentProfile.logo.replace(/^\//, '');
+                    if (!deletePaths.includes(oldPath)) deletePaths.push(oldPath);
+                }
+                if ((banner || body.removeBanner) && currentProfile?.banner && currentProfile.banner !== profile.banner) {
+                    const oldPath = currentProfile.banner.replace(/^\//, '');
+                    if (!deletePaths.includes(oldPath)) deletePaths.push(oldPath);
+                }
+                const players = currentProfiles.players
+                    .filter((item) => item.user.toLocaleLowerCase() !== playerName.toLocaleLowerCase())
+                    .concat(profile)
+                    .sort((left, right) => left.user.localeCompare(right.user));
+                files.unshift({
+                    path: 'data/_players.json',
+                    content: JSON.stringify({ players }, null, 4),
+                });
+                parseAllowedFile(files[0]);
+                const commit = await saveFiles(
+                    files,
+                    deletePaths,
+                    {},
+                    null,
+                    null,
+                    null,
+                    env,
+                    currentProfiles,
+                );
+                return jsonResponse({ commit, profile }, 200, corsHeaders);
+            } catch (error) {
+                const status = error.status === 422 ? 409 : error.status ? 502 : 400;
+                return jsonResponse({
+                    error: status === 409
+                        ? 'Player profiles changed at the same time. Reload and try again.'
+                        : error.message,
+                }, status, corsHeaders);
+            }
         }
 
         if (url.pathname === '/api/leaderboard-snapshots' && request.method === 'POST') {
-            if (!await hasValidSession(request, env)) {
-                return jsonResponse({ error: 'Authentication required.' }, 401, corsHeaders);
+            if (session?.role !== 'admin') {
+                return jsonResponse({ error: 'Admin access required.' }, 403, corsHeaders);
             }
             try {
                 if (!env.GITHUB_TOKEN) throw new Error('The records service is missing its GitHub token.');
@@ -523,8 +682,8 @@ export default {
         }
 
         if (url.pathname === '/api/files' && request.method === 'POST') {
-            if (!await hasValidSession(request, env)) {
-                return jsonResponse({ error: 'Authentication required.' }, 401, corsHeaders);
+            if (session?.role !== 'admin') {
+                return jsonResponse({ error: 'Admin access required.' }, 403, corsHeaders);
             }
             let rawBody;
             let body;
@@ -546,12 +705,12 @@ export default {
             }
             const deletePaths = body.deletePaths || [];
             if (!Array.isArray(body.files) || body.files.length < 1 || body.files.length > 301 ||
-                !Array.isArray(deletePaths) || deletePaths.length > 1) {
-                return jsonResponse({ error: 'Send up to 301 files and at most one deletion.' }, 400, corsHeaders);
+                !Array.isArray(deletePaths) || deletePaths.length > 2) {
+                return jsonResponse({ error: 'Send up to 301 files and at most two deletions.' }, 400, corsHeaders);
             }
             if (!deletePaths.every((path) =>
                 typeof path === 'string' &&
-                (/^assets\/player-logos\/[a-z0-9][a-z0-9-]{0,99}\.(png|jpg|webp)$/.test(path) ||
+                (/^assets\/player-(logos|banners)\/[a-z0-9][a-z0-9-]{0,99}\.(png|jpg|webp)$/.test(path) ||
                     /^data\/[A-Za-z0-9][A-Za-z0-9 _'-]{0,99}\.json$/.test(path) ||
                     /^data\/runs\/[A-Za-z0-9][A-Za-z0-9 _'-]{0,99}\.json$/.test(path)),
             )) {
@@ -613,7 +772,7 @@ export default {
                 }
                 if (deletePaths.length) {
                     for (const path of deletePaths) {
-                        if (path.startsWith('assets/player-logos/')) continue;
+                        if (/^assets\/player-(logos|banners)\//.test(path)) continue;
                         const runs = path.startsWith('data/runs/');
                         const indexPath = runs ? 'data/runs/_runs.json' : 'data/_list.json';
                         const indexFile = files.find((file) => file.path === indexPath);
