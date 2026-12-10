@@ -241,6 +241,11 @@
     gap: 1.25rem;
 }
 
+.account-editor-form,
+.account-profile-preview {
+    min-width: 0;
+}
+
 .account-editor-form {
     width: 100%;
 }
@@ -303,13 +308,14 @@
     background: var(--color-background-hover);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1024px), (pointer: coarse) {
     .account-editor-layout {
         grid-template-columns: minmax(0, 1fr);
     }
 
     .account-profile-preview {
         position: static;
+        order: -1;
     }
 }
 
