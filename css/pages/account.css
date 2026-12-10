@@ -317,13 +317,6 @@
     }
 }
 
-@media (min-width: 1201px) and (pointer: fine) {
-    .account-profile-preview {
-        position: sticky;
-        top: 1rem;
-    }
-}
-
 @media (max-width: 900px), (pointer: coarse) {
     .page-account-auth {
         align-items: center;
