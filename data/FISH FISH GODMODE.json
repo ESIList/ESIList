@@ -6,15 +6,16 @@
     "verifier": "Ninjedu",
     "aredl": "#1455",
     "verificationDate": "2026-10-26",
+    "packs": [],
     "filters": [
-        "2.1",
-        "long",
-        "fast-paced",
+        "ship",
         "timings",
+        "fast-paced",
         "chokepoints",
         "gimmicky",
-        "ship",
-        "overall"
+        "overall",
+        "long",
+        "2.1"
     ],
     "verification": "https://youtu.be/Fz8RadeSDV4?si=kdreBwpnIiS-LKnx",
     "percentToQualify": "0",
