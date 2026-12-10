@@ -1,9 +1,34 @@
 {
     "players": [
         {
-            "user": "cauri",
             "color": "#ff0095",
-            "logo": "/assets/player-logos/cauri-1urz3i9-mxc4lywk.jpg"
+            "bio": "the goat yk",
+            "theme": "midnight",
+            "links": [
+                {
+                    "label": "channel",
+                    "url": "https://youtube.com/@cauriigd?si=EaoSKCzJqzEQgLbk"
+                }
+            ],
+            "sections": [
+                "summary",
+                "graph",
+                "achievements",
+                "packs",
+                "levels"
+            ],
+            "hiddenSections": [],
+            "featuredAchievements": [
+                "cauri"
+            ],
+            "featuredLevels": [
+                "NOMAD",
+                "MAYHEM",
+                "TARTARUS"
+            ],
+            "user": "cauri",
+            "logo": "/assets/player-logos/cauri-1urz3i9-mxc4lywk.jpg",
+            "banner": "/assets/player-banners/cauri-112a7fca-793.jpg"
         },
         {
             "user": "itzniw",
