@@ -1,0 +1,29 @@
+{
+    "id": 91692203,
+    "name": "4ELEMENTS",
+    "subtitle": "poder elemental",
+    "author": "royen",
+    "verifier": "itzniw",
+    "aredl": "#1178",
+    "verificationDate": "2026-12-07",
+    "packs": [],
+    "filters": [
+        "ship",
+        "wave",
+        "floating-ball",
+        "timings",
+        "long",
+        "1.9"
+    ],
+    "verification": "https://youtu.be/H24Q26Qrjk0",
+    "percentToQualify": "70",
+    "positionHistory": [
+        {
+            "date": "10-12-2026",
+            "change": null,
+            "position": 60,
+            "reason": "Added to the List"
+        }
+    ],
+    "records": []
+}
