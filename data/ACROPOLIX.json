@@ -1,0 +1,29 @@
+{
+    "id": 19300593,
+    "name": "ACROPOLIX",
+    "subtitle": "acropolis en casa",
+    "author": "SoulsTRK",
+    "verifier": "itzniw",
+    "aredl": "#1471",
+    "verificationDate": "2026-12-09",
+    "packs": [],
+    "filters": [
+        "wave",
+        "timings",
+        "slow-paced",
+        "unbalanced",
+        "long",
+        "2.0"
+    ],
+    "verification": "https://youtu.be/27wwTM69OcA",
+    "percentToQualify": "50",
+    "positionHistory": [
+        {
+            "date": "10-12-2026",
+            "change": null,
+            "position": 70,
+            "reason": "Added to the List"
+        }
+    ],
+    "records": []
+}
