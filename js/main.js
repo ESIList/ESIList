@@ -1,4 +1,4 @@
-import routes from './routes.js?v=accounts-free-1';
+import routes from './routes.js?v=accounts-3';
 import { translate } from './i18n.js';
 
 const themes = [

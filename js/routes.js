@@ -9,7 +9,7 @@ export default [
     { path: '/changelog', component: () => import('./pages/Changelog.js') },
     { path: '/packs', component: () => import('./pages/Packs.js') },
     { path: '/packs/:packId', component: () => import('./pages/PackDetail.js') },
-    { path: '/records', component: () => import('./pages/AdminRecords.js') },
-    { path: '/account', component: () => import('./pages/Account.js?v=accounts-free-1') },
+    { path: '/records', component: () => import('./pages/AdminRecords.js?v=accounts-3') },
+    { path: '/account', component: () => import('./pages/Account.js?v=accounts-3') },
     { path: '/:levelSlug', name: 'level', component: () => import('./pages/List.js') },
 ];

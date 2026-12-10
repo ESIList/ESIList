@@ -3,7 +3,7 @@ import filterRegistry, { normalizeFilterId } from '../components/List/Filters.js
 import { fetchAchievements, fetchLeaderboard, fetchList, fetchPacks, fetchPlayerProfiles, fetchRuns } from '../content.js';
 import { validateAchievementData, normalizeAchievementPlayer, calculatePlayerAchievements, achievementRuleTypes, getAchievementRules } from '../achievements.mjs';
 import { normalizePackValue, validatePackData } from '../packs.mjs';
-import { store } from '../main.js?v=accounts-2';
+import { store } from '../main.js?v=accounts-3';
 
 const levelNamePattern = /^[A-Za-z0-9][A-Za-z0-9 _'-]{0,99}$/;
 const achievementRuleDescriptions = {
@@ -243,7 +243,7 @@ export default {
                         <article v-for="request in pendingPlayerLinks" :key="request.id" class="admin-player-link-request">
                             <div>
                                 <strong>{{ request.playerName }}</strong>
-                                <span>{{ request.email }}</span>
+                                <span>{{ request.username }}</span>
                             </div>
                             <div>
                                 <button
@@ -266,8 +266,8 @@ export default {
                         <p class="admin-records-hint">{{ $t('Verify the requester through a trusted channel before issuing a reset link.') }}</p>
                         <form class="admin-records-site-settings-form" @submit.prevent="createAccountRecoveryLink">
                             <label>
-                                {{ $t('Account email') }}
-                                <input v-model.trim="recoveryEmail" type="email" autocomplete="email" required :disabled="busy">
+                                {{ $t('Account username') }}
+                                <input v-model.trim="recoveryUsername" type="text" autocomplete="username" minlength="3" maxlength="24" required :disabled="busy">
                             </label>
                             <button class="admin-records-button" type="submit" :disabled="busy">
                                 {{ $t('Generate reset link') }}
@@ -1054,7 +1054,7 @@ export default {
         playerProfilesLoaded: false,
         pendingPlayerLinks: [],
         playerLinksLoaded: false,
-        recoveryEmail: '',
+        recoveryUsername: '',
         recoveryLink: '',
         playerProfileDraft: {
             user: '',
@@ -1453,7 +1453,7 @@ export default {
             try {
                 const result = await this.request('/api/admin/account-recovery', {
                     method: 'POST',
-                    body: JSON.stringify({ email: this.recoveryEmail }),
+                    body: JSON.stringify({ username: this.recoveryUsername }),
                 });
                 this.recoveryLink = result.link;
                 this.success = this.$t('Reset link generated. Verify the user before sharing it.');

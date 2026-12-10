@@ -20,16 +20,16 @@ class MemoryD1 {
             },
             async first() {
                 const sql = query.replace(/\s+/g, ' ').toLowerCase();
-                if (sql.startsWith('select id, email, password_hash, session_version from accounts where email')) {
-                    const account = [...db.accounts.values()].find((item) => item.email === this.values[0]);
+                if (sql.startsWith('select id, username, password_hash, session_version from accounts where username')) {
+                    const account = [...db.accounts.values()].find((item) => item.username === this.values[0]);
                     return account ? { ...account } : null;
                 }
-                if (sql.startsWith('select id, email, session_version from accounts where id')) {
+                if (sql.startsWith('select id, username, session_version from accounts where id')) {
                     const account = db.accounts.get(this.values[0]);
                     return account ? { ...account } : null;
                 }
-                if (sql.startsWith('select id from accounts where email')) {
-                    const account = [...db.accounts.values()].find((item) => item.email === this.values[0]);
+                if (sql.startsWith('select id from accounts where username')) {
+                    const account = [...db.accounts.values()].find((item) => item.username === this.values[0]);
                     return account ? { id: account.id } : null;
                 }
                 if (sql.startsWith('select account_id from account_tokens')) {
@@ -52,13 +52,13 @@ class MemoryD1 {
             async run() {
                 const sql = query.replace(/\s+/g, ' ').toLowerCase();
                 if (sql.startsWith('insert into accounts')) {
-                    const [id, email, password_hash, created_at] = this.values;
-                    if ([...db.accounts.values()].some((item) => item.email === email)) {
-                        throw new Error('UNIQUE constraint failed: accounts.email');
+                    const [id, username, password_hash, created_at] = this.values;
+                    if ([...db.accounts.values()].some((item) => item.username === username)) {
+                        throw new Error('UNIQUE constraint failed: accounts.username');
                     }
                     db.accounts.set(id, {
                         id,
-                        email,
+                        username,
                         password_hash,
                         session_version: 0,
                         created_at,
@@ -103,7 +103,7 @@ class MemoryD1 {
     }
 }
 
-test('accounts can sign in without email verification and admin-issued reset links invalidate old sessions', async () => {
+test('accounts use unique usernames and admin-issued reset links invalidate old sessions', async () => {
     const origin = 'https://esi-list.test';
     const env = {
         ADMIN_ALLOWED_ORIGIN: origin,
@@ -121,15 +121,32 @@ test('accounts can sign in without email verification and admin-issued reset lin
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
 
+    const invalidRegistration = await worker.fetch(makeRequest('/api/account/register', 'POST', {
+        username: 'bad-name',
+        password: 'a-secure-password-123',
+    }), env);
+    assert.equal(invalidRegistration.status, 400);
+
     const registration = await worker.fetch(makeRequest('/api/account/register', 'POST', {
-        email: 'Player@example.test',
+        username: 'Player_One',
         password: 'a-secure-password-123',
     }), env);
     assert.equal(registration.status, 202);
-    assert.equal((await registration.json()).message, 'If the email was available, the account is ready. You can now sign in.');
+    assert.equal((await registration.json()).message, 'If the username was available, the account is ready. You can now sign in.');
+    assert.match(
+        [...env.ACCOUNT_DB.accounts.values()][0].password_hash,
+        /^pbkdf2\$100000\$[0-9a-f]{32}\$[0-9a-f]{64}$/,
+    );
+
+    const duplicateRegistration = await worker.fetch(makeRequest('/api/account/register', 'POST', {
+        username: 'PLAYER_ONE',
+        password: 'a-secure-password-123',
+    }), env);
+    assert.equal(duplicateRegistration.status, 202);
+    assert.equal(env.ACCOUNT_DB.accounts.size, 1);
 
     const login = await worker.fetch(makeRequest('/api/account/login', 'POST', {
-        email: 'player@example.test',
+        username: 'PLAYER_ONE',
         password: 'a-secure-password-123',
     }), env);
     assert.equal(login.status, 200);
@@ -137,21 +154,25 @@ test('accounts can sign in without email verification and admin-issued reset lin
 
     const accountInfo = await worker.fetch(makeRequest('/api/account/me', 'GET', undefined, oldSession), env);
     assert.equal(accountInfo.status, 200);
-    assert.equal((await accountInfo.json()).linkStatus, 'none');
+    assert.deepEqual(await accountInfo.json(), {
+        username: 'player_one',
+        playerName: null,
+        linkStatus: 'none',
+    });
 
     const deniedRecovery = await worker.fetch(makeRequest('/api/admin/account-recovery', 'POST', {
-        email: 'player@example.test',
+        username: 'player_one',
     }, oldSession), env);
     assert.equal(deniedRecovery.status, 403);
 
     const oldResetRequest = await worker.fetch(makeRequest('/api/account/request-password-reset', 'POST', {
-        email: 'player@example.test',
+        username: 'player_one',
     }), env);
     assert.equal(oldResetRequest.status, 404);
 
     const adminSession = await createSession(env, { role: 'admin' });
     const recovery = await worker.fetch(makeRequest('/api/admin/account-recovery', 'POST', {
-        email: 'player@example.test',
+        username: 'player_one',
     }, adminSession), env);
     assert.equal(recovery.status, 200);
     const recoveryLink = new URL((await recovery.json()).link);
@@ -174,7 +195,7 @@ test('accounts can sign in without email verification and admin-issued reset lin
     const expiredSession = await worker.fetch(makeRequest('/api/account/me', 'GET', undefined, oldSession), env);
     assert.equal(expiredSession.status, 401);
     const newLogin = await worker.fetch(makeRequest('/api/account/login', 'POST', {
-        email: 'player@example.test',
+        username: 'player_one',
         password: 'a-different-secure-password-456',
     }), env);
     assert.equal(newLogin.status, 200);
@@ -192,7 +213,7 @@ test('approved users can update only their linked public profile', async () => {
     };
     env.ACCOUNT_DB.accounts.set('account-id', {
         id: 'account-id',
-        email: 'player@example.test',
+        username: 'player_one',
         session_version: 0,
     });
     env.ACCOUNT_DB.playerLinks.push({

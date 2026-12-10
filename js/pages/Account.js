@@ -1,6 +1,6 @@
 import { recordsApiUrl } from '../admin/config.js';
 import { fetchAchievements, fetchList, fetchPlayerProfiles, fetchRuns } from '../content.js';
-import { store } from '../main.js?v=accounts-2';
+import { store } from '../main.js?v=accounts-3';
 
 const profileSections = [
     { id: 'summary', label: 'Statistics' },
@@ -33,7 +33,7 @@ export default {
                     <section class="account-auth-card">
                         <form v-if="flow === 'login'" class="account-auth-form" @submit.prevent="login">
                             <h2>{{ $t('Sign in') }}</h2>
-                            <label>{{ $t('Email') }}<input v-model.trim="email" type="email" autocomplete="email" required :disabled="busy"></label>
+                            <label>{{ $t('Username') }}<input v-model.trim="username" type="text" autocomplete="username" minlength="3" maxlength="24" required :disabled="busy"></label>
                             <label>{{ $t('Password') }}<input v-model="password" type="password" autocomplete="current-password" required :disabled="busy"></label>
                             <button class="admin-records-button" type="submit" :disabled="busy">{{ $t('Sign in') }}</button>
                             <div class="account-auth-actions">
@@ -45,8 +45,9 @@ export default {
 
                         <form v-else-if="flow === 'register'" class="account-auth-form" @submit.prevent="register">
                             <h2>{{ $t('Create an account') }}</h2>
-                            <label>{{ $t('Email') }}<input v-model.trim="email" type="email" autocomplete="email" required :disabled="busy"></label>
+                            <label>{{ $t('Username') }}<input v-model.trim="username" type="text" autocomplete="username" minlength="3" maxlength="24" required :disabled="busy"></label>
                             <label>{{ $t('Password') }}<input v-model="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required :disabled="busy"></label>
+                            <p class="account-hint">{{ $t('Usernames must be 3-24 letters, numbers, or underscores.') }}</p>
                             <p class="account-hint">{{ $t('Use at least 12 characters. You can request profile access after signing in.') }}</p>
                             <button class="admin-records-button" type="submit" :disabled="busy">{{ $t('Register') }}</button>
                             <button class="account-text-button" type="button" @click="flow = 'login'">{{ $t('Back to sign in') }}</button>
@@ -72,7 +73,7 @@ export default {
                 <section v-else-if="accountInfo" class="account-profile">
                     <div class="account-user-summary">
                         <div>
-                            <h2>{{ accountInfo.email }}</h2>
+                            <h2>{{ accountInfo.username }}</h2>
                             <p v-if="accountInfo.linkStatus === 'pending'">{{ $t('Your player link request is awaiting admin approval.') }}</p>
                             <p v-else-if="accountInfo.linkStatus === 'none'">{{ $t('Choose your leaderboard name to request access to its profile.') }}</p>
                             <p v-else>{{ $t('Editing profile for {player}.', { player: accountInfo.playerName }) }}</p>
@@ -183,7 +184,7 @@ export default {
         store,
         recordsApiUrl: recordsApiUrl.replace(/\/$/, ''),
         flow: 'login',
-        email: '',
+        username: '',
         password: '',
         resetToken: '',
         accountInfo: null,
@@ -280,7 +281,7 @@ export default {
             this.error = '';
             this.success = '';
             try {
-                const result = await this.submit('/api/account/login', { email: this.email, password: this.password });
+                const result = await this.submit('/api/account/login', { username: this.username, password: this.password });
                 this.store.account.setSession(result.token, 'user');
                 this.password = '';
                 await this.loadAccount();
@@ -295,7 +296,7 @@ export default {
             this.error = '';
             this.success = '';
             try {
-                const result = await this.submit('/api/account/register', { email: this.email, password: this.password });
+                const result = await this.submit('/api/account/register', { username: this.username, password: this.password });
                 this.password = '';
                 this.success = result.message;
                 this.flow = 'login';

@@ -41,8 +41,8 @@ What are some common reasons for the website not loading?
 ### Admin Panel setup
 
 The Admin Panel uses a Cloudflare Worker to authenticate the admin and commit
-changes to this repository. Public users can create an account and request
-access to a leaderboard profile. Accounts do not require email verification.
+changes to this repository. Public users can create an account with a username
+and request access to a leaderboard profile.
 An admin must approve each player link in **Player link requests** before the
 account can edit that profile. Regular accounts cannot access admin operations;
 the Worker checks the session role on every protected request.
@@ -89,11 +89,12 @@ the player identity through a trusted channel. Approved users can configure
 their own profile; those public profile changes are committed to the configured
 GitHub branch.
 
-Email addresses are used only as account identifiers; the system does not send
-or verify email. To help a user recover a password, confirm their identity
-outside the site, then use **Account recovery** in the Admin Panel to generate
-a one-time reset link. The link expires after one hour and invalidates the
-user's existing sessions after use. Share it privately.
+Accounts use a unique username; the system does not collect or send email.
+Usernames are case-insensitive and must contain 3-24 letters, numbers, or
+underscores. To help a user recover a password, confirm their identity outside
+the site, then use **Account recovery** in the Admin Panel to generate a
+one-time reset link by username. The link expires after one hour and invalidates
+the user's existing sessions after use. Share it privately.
 
 #### Local Admin Panel
 

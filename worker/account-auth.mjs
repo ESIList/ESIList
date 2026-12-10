@@ -1,5 +1,5 @@
 const textEncoder = new TextEncoder();
-const passwordIterations = 600_000;
+const passwordIterations = 100_000;
 const sessionLifetimeSeconds = 60 * 60;
 
 function jsonResponse(body, status, corsHeaders) {
@@ -118,9 +118,9 @@ function constantTimeEqual(left, right) {
     return difference === 0;
 }
 
-function isValidEmail(email) {
-    return typeof email === 'string' && email.length <= 254 &&
-        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+function normalizeUsername(value) {
+    const username = typeof value === 'string' ? value.trim() : '';
+    return /^[a-z0-9_]{3,24}$/i.test(username) ? username.toLowerCase() : '';
 }
 
 function isValidPassword(password) {
@@ -172,7 +172,7 @@ async function requireUser(session, env) {
     if (!session || session.role !== 'user' || typeof session.sub !== 'string') return null;
     const db = getAccountDatabase(env);
     const account = await db.prepare(
-        'SELECT id, email, session_version FROM accounts WHERE id = ?',
+        'SELECT id, username, session_version FROM accounts WHERE id = ?',
     ).bind(session.sub).first();
     if (!account || account.session_version !== session.sessionVersion) return null;
     return account;
@@ -217,17 +217,17 @@ export async function handleAccountRoute(request, url, env, corsHeaders, session
         } catch (error) {
             return jsonResponse({ error: error.message }, error.message.includes('4 KB') ? 413 : 400, corsHeaders);
         }
-        const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-        if (!isValidEmail(email) || !isValidPassword(body.password)) {
-            return jsonResponse({ error: 'Enter a valid email address and a password of at least 12 characters.' }, 400, corsHeaders);
+        const username = normalizeUsername(body.username);
+        if (!username || !isValidPassword(body.password)) {
+            return jsonResponse({ error: 'Enter a valid username and a password of at least 12 characters.' }, 400, corsHeaders);
         }
-        const registrationMessage = 'If the email was available, the account is ready. You can now sign in.';
+        const registrationMessage = 'If the username was available, the account is ready. You can now sign in.';
         const accountId = crypto.randomUUID();
         try {
             const passwordHash = await hashPassword(body.password);
             await db.prepare(
-                'INSERT INTO accounts (id, email, password_hash, created_at) VALUES (?, ?, ?, ?)',
-            ).bind(accountId, email, passwordHash, new Date().toISOString()).run();
+                'INSERT INTO accounts (id, username, password_hash, created_at) VALUES (?, ?, ?, ?)',
+            ).bind(accountId, username, passwordHash, new Date().toISOString()).run();
         } catch (error) {
             if (/unique|constraint/i.test(error.message)) {
                 return jsonResponse({ message: registrationMessage }, 202, corsHeaders);
@@ -250,15 +250,15 @@ export async function handleAccountRoute(request, url, env, corsHeaders, session
         } catch (error) {
             return jsonResponse({ error: error.message }, error.message.includes('4 KB') ? 413 : 400, corsHeaders);
         }
-        const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-        if (!isValidEmail(email) || typeof body.password !== 'string' || body.password.length > 128) {
-            return jsonResponse({ error: 'Invalid email or password.' }, 401, corsHeaders);
+        const username = normalizeUsername(body.username);
+        if (!username || typeof body.password !== 'string' || body.password.length > 128) {
+            return jsonResponse({ error: 'Invalid username or password.' }, 401, corsHeaders);
         }
         const account = await db.prepare(
-            'SELECT id, email, password_hash, session_version FROM accounts WHERE email = ?',
-        ).bind(email).first();
+            'SELECT id, username, password_hash, session_version FROM accounts WHERE username = ?',
+        ).bind(username).first();
         if (!account || !await verifyPassword(body.password, account.password_hash)) {
-            return jsonResponse({ error: 'Invalid email or password.' }, 401, corsHeaders);
+            return jsonResponse({ error: 'Invalid username or password.' }, 401, corsHeaders);
         }
         const token = await createSession(env, {
             role: 'user',
@@ -277,16 +277,16 @@ export async function handleAccountRoute(request, url, env, corsHeaders, session
         } catch (error) {
             return jsonResponse({ error: error.message }, 400, corsHeaders);
         }
-        const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-        if (!isValidEmail(email)) return jsonResponse({ error: 'Enter a valid email address.' }, 400, corsHeaders);
+        const username = normalizeUsername(body.username);
+        if (!username) return jsonResponse({ error: 'Enter a valid username.' }, 400, corsHeaders);
         let resetLink;
         try {
             resetLink = new URL('/', env.ADMIN_ALLOWED_ORIGIN);
         } catch {
             return jsonResponse({ error: 'The website origin is not configured.' }, 503, corsHeaders);
         }
-        const account = await db.prepare('SELECT id FROM accounts WHERE email = ?').bind(email).first();
-        if (!account) return jsonResponse({ error: 'No account exists for this email.' }, 404, corsHeaders);
+        const account = await db.prepare('SELECT id FROM accounts WHERE username = ?').bind(username).first();
+        if (!account) return jsonResponse({ error: 'No account exists for this username.' }, 404, corsHeaders);
         const token = await createPasswordResetToken(db, account.id);
         resetLink.searchParams.set('reset', token);
         return jsonResponse({ link: resetLink.href }, 200, corsHeaders);
@@ -322,7 +322,7 @@ export async function handleAccountRoute(request, url, env, corsHeaders, session
             'SELECT player_name, status FROM player_links WHERE account_id = ? AND status IN (?, ?) ORDER BY created_at DESC LIMIT 1',
         ).bind(account.id, 'pending', 'approved').first();
         return jsonResponse({
-            email: account.email,
+            username: account.username,
             playerName: link?.status === 'approved' ? link.player_name : null,
             linkStatus: link?.status || 'none',
         }, 200, corsHeaders);
@@ -369,7 +369,7 @@ export async function handleAccountRoute(request, url, env, corsHeaders, session
         }
         if (pathname === '/api/admin/player-links' && request.method === 'GET') {
             const result = await db.prepare(
-                `SELECT player_links.id, player_links.player_name AS playerName, accounts.email,
+                `SELECT player_links.id, player_links.player_name AS playerName, accounts.username,
                     player_links.created_at AS createdAt
                  FROM player_links JOIN accounts ON accounts.id = player_links.account_id
                  WHERE player_links.status = ? ORDER BY player_links.created_at`,

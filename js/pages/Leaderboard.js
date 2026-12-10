@@ -3,7 +3,7 @@ import { localize } from '../util.js';
 import { calculatePlayerAchievements } from '../achievements.mjs';
 import Spinner from '../components/Spinner.js';
 import filterRegistry, { resolveFilter } from "../components/List/Filters.js";
-import { store } from '../main.js?v=accounts-2';
+import { store } from '../main.js?v=accounts-3';
 import { getLevelRoute, getPlayerRoute } from '../route-paths.mjs';
 
 
