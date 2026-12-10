@@ -274,8 +274,7 @@
 }
 
 .account-profile-preview {
-    position: sticky;
-    top: 1rem;
+    position: static;
     display: grid;
     gap: 0.75rem;
 }
@@ -308,14 +307,20 @@
     background: var(--color-background-hover);
 }
 
-@media (max-width: 1024px), (pointer: coarse) {
+@media (max-width: 1200px), (pointer: coarse) {
     .account-editor-layout {
         grid-template-columns: minmax(0, 1fr);
     }
 
     .account-profile-preview {
-        position: static;
         order: -1;
+    }
+}
+
+@media (min-width: 1201px) and (pointer: fine) {
+    .account-profile-preview {
+        position: sticky;
+        top: 1rem;
     }
 }
 
