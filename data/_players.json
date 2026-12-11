@@ -12,11 +12,11 @@
                 }
             ],
             "sections": [
+                "summary",
                 "graph",
                 "achievements",
                 "packs",
-                "levels",
-                "summary"
+                "levels"
             ],
             "hiddenSections": [],
             "featuredAchievements": [
