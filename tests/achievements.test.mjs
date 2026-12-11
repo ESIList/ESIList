@@ -143,6 +143,30 @@ test('supports automatic rules for verified-level counts and leaderboard points'
     assert.equal(result.totalPoints, 20);
 });
 
+test('secret achievements keep their real details when earned but require a boolean flag', () => {
+    const secretAchievement = {
+        id: 'secret-find',
+        name: 'Hidden discovery',
+        description: 'Find the hidden room.',
+        icon: '🔎',
+        points: 25,
+        secret: true,
+        rule: { type: 'completed', threshold: 1 },
+    };
+    const catalog = { achievements: [secretAchievement], awards: [] };
+
+    assert.equal(validateAchievementData(catalog), true);
+    assert.deepEqual(
+        calculatePlayerAchievements(catalog, player, 1).achievements.map(({ name, icon, points }) =>
+            ({ name, icon, points })),
+        [{ name: 'Hidden discovery', icon: '🔎', points: 25 }],
+    );
+    assert.equal(validateAchievementData({
+        achievements: [{ ...secretAchievement, secret: 'true' }],
+        awards: [],
+    }), false);
+});
+
 test('requires every automatic requirement before granting an achievement', () => {
     const catalog = {
         achievements: [{

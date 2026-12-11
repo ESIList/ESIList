@@ -207,6 +207,8 @@ const spanish = {
     "Achievement ID": "ID del logro",
     "Achievement name": "Nombre del logro",
     "Achievement points": "Puntos de logros",
+    "SECRET": "SECRET",
+    "Secret achievement (shown as SECRET in the public catalog)": "Logro secreto (aparece como SECRET en el catálogo público)",
     "Create achievement": "Crear logro",
     "Edit achievement": "Editar logro",
     "Save achievement": "Guardar logro",

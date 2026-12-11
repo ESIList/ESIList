@@ -125,6 +125,7 @@ export function validateAchievementData(data) {
             typeof achievement.description !== 'string' || !achievement.description.trim() ||
             achievement.description.length > 500 ||
             typeof achievement.icon !== 'string' || !achievement.icon.trim() || achievement.icon.length > 16 ||
+            (achievement.secret !== undefined && typeof achievement.secret !== 'boolean') ||
             !Number.isSafeInteger(achievement.points) || achievement.points < 0 || achievement.points > 100_000) {
             return false;
         }

@@ -59,13 +59,13 @@ export default {
                             :key="achievement.id"
                             class="achievement-catalog-card"
                         >
-                            <span class="achievement-catalog-icon" aria-hidden="true">{{ achievement.icon }}</span>
+                            <span v-if="!achievement.secret" class="achievement-catalog-icon" aria-hidden="true">{{ achievement.icon }}</span>
                             <div class="achievement-catalog-details">
-                                <h2>{{ achievement.name }}</h2>
-                                <p>{{ achievement.description }}</p>
+                                <h2>{{ achievement.secret ? $t('SECRET') : achievement.name }}</h2>
+                                <p v-if="!achievement.secret">{{ achievement.description }}</p>
                                 <div class="achievement-catalog-meta">
                                     <strong>+{{ achievement.points }} {{ $t('Achievement points') }}</strong>
-                                    <span>{{ ruleDescription(achievement) }}</span>
+                                    <span v-if="!achievement.secret">{{ ruleDescription(achievement) }}</span>
                                 </div>
                             </div>
                         </article>
@@ -83,9 +83,8 @@ export default {
     computed: {
         filteredAchievements() {
             const query = this.search.toLocaleLowerCase();
-            return this.achievements.filter((achievement) =>
-                `${achievement.name} ${achievement.description}`.toLocaleLowerCase().includes(query),
-            );
+            return this.achievements.filter((achievement) => achievement.secret ||
+                `${achievement.name} ${achievement.description}`.toLocaleLowerCase().includes(query));
         },
     },
     methods: {

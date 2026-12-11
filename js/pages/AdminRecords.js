@@ -79,6 +79,7 @@ function emptyAchievement() {
         description: '',
         icon: '🏆',
         points: '10',
+        secret: false,
         rules: [],
     };
 }
@@ -648,6 +649,10 @@ export default {
                                             <input v-model.number="achievementDraft.points" type="number" min="0" max="100000" step="1" required :disabled="busy">
                                         </label>
                                     </div>
+                                    <label class="admin-records-featured">
+                                        <input v-model="achievementDraft.secret" type="checkbox" :disabled="busy">
+                                        {{ $t('Secret achievement (shown as SECRET in the public catalog)') }}
+                                    </label>
                                     <section class="admin-records-achievement-requirements">
                                         <div class="admin-records-section-heading">
                                             <h3>{{ $t('Achievement requirements') }}</h3>
@@ -713,7 +718,10 @@ export default {
                                     <p v-if="!achievementData.achievements.length" class="admin-records-hint">{{ $t('No achievements have been created yet.') }}</p>
                                     <article v-for="achievement in achievementData.achievements" :key="achievement.id" class="admin-records-achievement-entry">
                                         <div>
-                                            <strong>{{ achievement.icon }} {{ achievement.name }}</strong>
+                                            <strong>
+                                                <template v-if="achievement.secret">{{ $t('SECRET') }}</template>
+                                                <template v-else>{{ achievement.icon }} {{ achievement.name }}</template>
+                                            </strong>
                                             <p>{{ achievement.description }}</p>
                                             <small>{{ achievement.id }} · {{ achievement.points }} {{ $t('Achievement points') }} · {{ achievementRequirementsDescription(achievement) }}</small>
                                         </div>
@@ -2184,7 +2192,15 @@ export default {
                         throw new Error(this.$t('Complete the achievement fields with valid values.'));
                     }
                 }
-                const achievement = { id, name, description, icon, points, rules };
+                const achievement = {
+                    id,
+                    name,
+                    description,
+                    icon,
+                    points,
+                    ...(this.achievementDraft.secret ? { secret: true } : {}),
+                    rules,
+                };
                 const previous = this.achievementEditingId;
                 const achievements = previous
                     ? this.achievementData.achievements.map((item) => item.id === previous ? achievement : item)
@@ -2209,6 +2225,7 @@ export default {
                 description: achievement.description,
                 icon: achievement.icon,
                 points: String(achievement.points),
+                secret: Boolean(achievement.secret),
                 rules: getAchievementRules(achievement).map((rule) => ({
                     ...rule,
                     ...(Array.isArray(rule.levels) ? { levels: [...rule.levels] } : {}),
