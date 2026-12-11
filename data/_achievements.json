@@ -102,6 +102,20 @@
                     ]
                 }
             ]
+        },
+        {
+            "id": "ruletatest",
+            "name": "test",
+            "description": "rodica cuscus",
+            "icon": "🏆",
+            "points": 10,
+            "secret": true,
+            "rules": [
+                {
+                    "type": "daily_challenges",
+                    "threshold": 1
+                }
+            ]
         }
     ],
     "awards": []
