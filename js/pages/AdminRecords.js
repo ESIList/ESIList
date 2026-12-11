@@ -4,7 +4,7 @@ import { fetchAchievements, fetchLeaderboard, fetchList, fetchPacks, fetchPlayer
 import { validateAchievementData, normalizeAchievementPlayer, calculatePlayerAchievements, achievementRuleTypes, getAchievementRules } from '../achievements.mjs';
 import { normalizePackValue, validatePackData } from '../packs.mjs';
 import { getPlayerOwnedLevels } from '../profile.mjs';
-import { store } from '../main.js?v=admin-sections-1';
+import { store } from '../main.js?v=profile-layout-compact-1';
 
 const levelNamePattern = /^[A-Za-z0-9][A-Za-z0-9 _'-]{0,99}$/;
 const achievementRuleDescriptions = {

@@ -1,4 +1,4 @@
-import { store } from "../main.js?v=admin-sections-1";
+import { store } from "../main.js?v=profile-layout-compact-1";
 import { embed } from "../util.js";
 import { fetchEditors, fetchRuns } from "../content.js";
 

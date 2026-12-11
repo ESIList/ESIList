@@ -1,7 +1,7 @@
 import { recordsApiUrl } from '../admin/config.js';
 import { fetchLeaderboard, fetchList, fetchPlayerProfiles, fetchRuns } from '../content.js?v=record-submissions-1';
 import { getPlayerOwnedLevels } from '../profile.mjs';
-import { store } from '../main.js?v=admin-sections-1';
+import { store } from '../main.js?v=profile-layout-compact-1';
 
 const profileSections = [
     { id: 'summary', label: 'Statistics' },
@@ -95,15 +95,33 @@ export default {
                     </form>
 
                     <section v-if="accountInfo.linkStatus === 'approved' && profileLoaded" class="account-editor-layout">
+                        <aside class="account-profile-preview">
+                            <h2>{{ $t('Live profile preview') }}</h2>
+                            <div class="player-profile-card" :class="previewTheme" :style="previewStyle">
+                                <div class="player-identity">
+                                    <img v-if="logoPreview" class="player-profile-logo" :src="logoPreview" alt="">
+                                    <div v-else class="account-preview-avatar" aria-hidden="true">{{ accountInfo.playerName.slice(0, 1).toUpperCase() }}</div>
+                                    <div class="player-identity-details">
+                                        <h1>{{ accountInfo.playerName }}</h1>
+                                        <p v-if="draft.title.trim()" class="player-profile-title">{{ draft.title }}</p>
+                                        <p v-if="draft.bio.trim()" class="player-profile-bio">{{ draft.bio }}</p>
+                                    </div>
+                                </div>
+                                <nav v-if="previewLinks.length" class="player-profile-links" :aria-label="$t('Profile links')">
+                                    <span v-for="link in previewLinks" :key="link.label">{{ link.label }}</span>
+                                </nav>
+                            </div>
+                            <p class="account-hint">{{ $t('Profile statistics are examples; appearance and selected sections are live.') }}</p>
+                        </aside>
                         <form class="admin-player-profile-form account-editor-form" @submit.prevent="saveProfile">
-                            <h2>{{ $t('Customize your profile') }}</h2>
+                            <h2 class="account-editor-wide">{{ $t('Customize your profile') }}</h2>
                             <label class="admin-records-featured">
                                 <input v-model="colorEnabled" type="checkbox" :disabled="busy">
                                 {{ $t('Use custom profile color') }}
                             </label>
                             <label>{{ $t('Profile color') }}<input v-model="draft.color" type="color" :disabled="busy || !colorEnabled"></label>
                             <label>{{ $t('Profile title') }}<input v-model="draft.title" maxlength="40" :disabled="busy"></label>
-                            <label>{{ $t('Profile bio') }}<textarea v-model="draft.bio" maxlength="280" rows="3" :disabled="busy"></textarea></label>
+                            <label class="account-editor-wide">{{ $t('Profile bio') }}<textarea v-model="draft.bio" maxlength="280" rows="2" :disabled="busy"></textarea></label>
                             <label>{{ $t('Profile theme') }}
                                 <select v-model="draft.theme" :disabled="busy">
                                     <option value="classic">{{ $t('Classic') }}</option>
@@ -127,9 +145,9 @@ export default {
                                 <img :src="bannerPreview" alt="">
                                 <button class="admin-records-button admin-records-button-secondary" type="button" :disabled="busy" @click="removeImage('banner')">{{ $t('Remove banner') }}</button>
                             </p>
-                            <p class="account-hint">{{ $t('Use a PNG, JPEG, or WebP image up to 512 KB.') }}</p>
-                            <label>{{ $t('Profile links') }}<textarea v-model="draft.linksText" rows="4" :placeholder="$t('One per line: label | https://example.com')" :disabled="busy"></textarea></label>
-                            <p class="account-hint">{{ $t('Only unlocked achievements and completed or verified levels can be featured.') }}</p>
+                            <p class="account-hint account-editor-wide">{{ $t('Use a PNG, JPEG, or WebP image up to 512 KB.') }}</p>
+                            <label class="account-editor-wide">{{ $t('Profile links') }}<textarea v-model="draft.linksText" rows="3" :placeholder="$t('One per line: label | https://example.com')" :disabled="busy"></textarea></label>
+                            <p class="account-hint account-editor-wide">{{ $t('Only unlocked achievements and completed or verified levels can be featured.') }}</p>
                             <label>{{ $t('Featured achievements') }}
                                 <select v-model="draft.featuredAchievements" multiple size="5" :disabled="busy">
                                     <option v-if="!achievements.length" disabled>{{ $t('No earned achievements available.') }}</option>
@@ -142,7 +160,7 @@ export default {
                                     <option v-for="level in levels" :key="level.name" :value="level.name">#{{ level.rank }} {{ level.name }}</option>
                                 </select>
                             </label>
-                            <fieldset class="admin-player-profile-sections">
+                            <fieldset class="admin-player-profile-sections account-editor-wide">
                                 <legend>{{ $t('Profile sections') }}</legend>
                                 <div v-for="(section, index) in orderedSections" :key="section.id" class="admin-player-profile-section">
                                     <label class="admin-records-featured">
@@ -158,24 +176,6 @@ export default {
                             <button class="admin-records-button" type="submit" :disabled="busy">{{ busy ? $t('Loading...') : $t('Save player profile') }}</button>
                         </form>
 
-                        <aside class="account-profile-preview">
-                            <h2>{{ $t('Live profile preview') }}</h2>
-                            <div class="player-profile-card" :class="previewTheme" :style="previewStyle">
-                                <div class="player-identity">
-                                    <img v-if="logoPreview" class="player-profile-logo" :src="logoPreview" alt="">
-                                    <div v-else class="account-preview-avatar" aria-hidden="true">{{ accountInfo.playerName.slice(0, 1).toUpperCase() }}</div>
-                                    <div class="player-identity-details">
-                                        <h1>{{ accountInfo.playerName }}</h1>
-                                        <p v-if="draft.title.trim()" class="player-profile-title">{{ draft.title }}</p>
-                                        <p v-if="draft.bio.trim()" class="player-profile-bio">{{ draft.bio }}</p>
-                                    </div>
-                                </div>
-                                <nav v-if="previewLinks.length" class="player-profile-links" :aria-label="$t('Profile links')">
-                                    <span v-for="link in previewLinks" :key="link.label">{{ link.label }}</span>
-                                </nav>
-                            </div>
-                            <p class="account-hint">{{ $t('Profile statistics are examples; appearance and selected sections are live.') }}</p>
-                        </aside>
                     </section>
 
                     <section v-if="accountInfo.linkStatus === 'approved' && profileLoaded" class="account-record-submissions">
