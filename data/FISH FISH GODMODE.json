@@ -18,11 +18,11 @@
         "2.1"
     ],
     "verification": "https://youtu.be/Fz8RadeSDV4?si=kdreBwpnIiS-LKnx",
-    "percentToQualify": "0",
+    "percentToQualify": "50",
     "positionHistory": [
         {
             "date": "26-10-2026",
-            "change": null,
+            "change": 0,
             "position": 61,
             "reason": "Release of the ESIList"
         },
@@ -87,5 +87,13 @@
             "reason": "Placed ACROPOLIX at #70"
         }
     ],
-    "records": []
+    "records": [
+        {
+            "user": "itzniw",
+            "date": "2026-12-11",
+            "link": "https://youtu.be/J10FJ-tmPcY",
+            "percent": 100,
+            "hz": 240
+        }
+    ]
 }
