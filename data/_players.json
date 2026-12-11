@@ -1,6 +1,7 @@
 {
     "players": [
         {
+            "user": "cauri",
             "color": "#ff0095",
             "bio": "the goat yk",
             "theme": "midnight",
@@ -11,11 +12,11 @@
                 }
             ],
             "sections": [
-                "summary",
                 "graph",
                 "achievements",
                 "packs",
-                "levels"
+                "levels",
+                "summary"
             ],
             "hiddenSections": [],
             "featuredAchievements": [
@@ -26,7 +27,6 @@
                 "MAYHEM",
                 "TARTARUS"
             ],
-            "user": "cauri",
             "logo": "/assets/player-logos/cauri-1urz3i9-mxc4lywk.jpg",
             "banner": "/assets/player-banners/cauri-112a7fca-793.jpg"
         },
