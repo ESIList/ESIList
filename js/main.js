@@ -1,5 +1,5 @@
-import routes from './routes.js?v=profile-layout-compact-1';
-import { translate } from './i18n.js?v=profile-layout-compact-1';
+import routes from './routes.js?v=daily-roulette-achievements-1';
+import { translate } from './i18n.js?v=daily-roulette-achievements-1';
 
 const themes = [
     { id: 'violet', name: 'Violet', hue: 270, shade: 20 },

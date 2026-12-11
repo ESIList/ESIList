@@ -16,6 +16,7 @@ class MemoryD1 {
             status: 'approved',
         }];
         this.submissions = new Map();
+        this.dailyCompletions = new Map();
     }
 
     prepare(query) {
@@ -41,6 +42,13 @@ class MemoryD1 {
                         count: [...db.submissions.values()].filter((item) =>
                             item.account_id === this.values[0] &&
                             this.values.slice(1).includes(item.status),
+                        ).length,
+                    };
+                }
+                if (sql.includes('from daily_challenge_completions') && sql.includes('where player_name')) {
+                    return {
+                        count: [...db.dailyCompletions.values()].filter((item) =>
+                            item.player_name.toLocaleLowerCase() === this.values[0].toLocaleLowerCase(),
                         ).length,
                     };
                 }
@@ -96,10 +104,27 @@ class MemoryD1 {
                             })),
                     };
                 }
+                if (sql.includes('from daily_challenge_completions')) {
+                    const byPlayer = new Map();
+                    for (const item of db.dailyCompletions.values()) {
+                        const key = item.player_name.toLocaleLowerCase();
+                        const existing = byPlayer.get(key) || { playerName: item.player_name, count: 0 };
+                        existing.count += 1;
+                        byPlayer.set(key, existing);
+                    }
+                    return { results: [...byPlayer.values()] };
+                }
                 return { results: [] };
             },
             async run() {
                 const sql = query.replace(/\s+/g, ' ').toLowerCase();
+                if (sql.startsWith('insert or ignore into daily_challenge_completions')) {
+                    const [account_id, player_name, challenge_date, completed_at] = this.values;
+                    const key = `${player_name.toLocaleLowerCase()}:${challenge_date}`;
+                    if (db.dailyCompletions.has(key)) return { meta: { changes: 0 } };
+                    db.dailyCompletions.set(key, { account_id, player_name, challenge_date, completed_at });
+                    return { meta: { changes: 1 } };
+                }
                 if (sql.startsWith('insert into record_submissions')) {
                     const [id, account_id, player_name, level_path, record_json, status, created_at] = this.values;
                     db.submissions.set(id, {
@@ -195,6 +220,50 @@ test('approved players can submit records only for listed levels and admins can 
     });
 
     try {
+        const unsignedCompletion = await worker.fetch(request(
+            '/api/account/daily-challenges',
+            'POST',
+            { date: new Date().toISOString().slice(0, 10) },
+        ), env);
+        assert.equal(unsignedCompletion.status, 401);
+
+        const challengeDate = new Date().toISOString().slice(0, 10);
+        const completion = await worker.fetch(request(
+            '/api/account/daily-challenges',
+            'POST',
+            { date: challengeDate },
+            userToken,
+        ), env);
+        assert.equal(completion.status, 200);
+        assert.deepEqual(await completion.json(), { recorded: true, count: 1 });
+        env.ACCOUNT_DB.playerLinks[0].status = 'pending';
+        const unapprovedCompletion = await worker.fetch(request(
+            '/api/account/daily-challenges',
+            'POST',
+            { date: challengeDate },
+            userToken,
+        ), env);
+        assert.equal(unapprovedCompletion.status, 403);
+        env.ACCOUNT_DB.playerLinks[0].status = 'approved';
+        const duplicateCompletion = await worker.fetch(request(
+            '/api/account/daily-challenges',
+            'POST',
+            { date: challengeDate },
+            userToken,
+        ), env);
+        assert.deepEqual(await duplicateCompletion.json(), { recorded: false, count: 1 });
+        const invalidCompletionDate = await worker.fetch(request(
+            '/api/account/daily-challenges',
+            'POST',
+            { date: '2099-12-31' },
+            userToken,
+        ), env);
+        assert.equal(invalidCompletionDate.status, 400);
+        const publicCompletions = await worker.fetch(request('/api/daily-challenges', 'GET'), env);
+        assert.deepEqual(await publicCompletions.json(), {
+            completions: [{ playerName: 'Cauri', count: 1 }],
+        });
+
         const forbiddenQueue = await worker.fetch(request(
             '/api/admin/record-submissions',
             'GET',

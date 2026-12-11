@@ -1,5 +1,5 @@
-import { getAchievementRules } from '../achievements.mjs';
-import { fetchAchievements } from '../content.js';
+import { getAchievementRules } from '../achievements.mjs?v=daily-roulette-achievements-1';
+import { fetchAchievements } from '../content.js?v=daily-roulette-achievements-1';
 import Spinner from '../components/Spinner.js';
 
 const ruleDescriptions = {
@@ -11,6 +11,7 @@ const ruleDescriptions = {
     completed_packs: 'Complete selected packs: {packs}',
     completed_top: 'Complete {threshold} levels within the top {top}',
     completed_all_top: 'Complete all levels in the top {threshold}',
+    daily_challenges: 'Complete {threshold} daily roulette challenges',
 };
 
 export default {

@@ -1,5 +1,5 @@
 import { score } from "../score.js";
-import { fetchLeaderboard, fetchList } from "../content.js";
+import { fetchLeaderboard, fetchList } from "../content.js?v=daily-roulette-achievements-1";
 import { resolveFilter } from "../components/List/Filters.js";
 import Spinner from "../components/Spinner.js";
 

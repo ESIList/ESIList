@@ -1,6 +1,7 @@
 import { calculateLeaderboard } from './scoring.mjs';
-import { applyAchievementPoints, validateAchievementData } from './achievements.mjs';
+import { applyAchievementPoints, validateAchievementData } from './achievements.mjs?v=daily-roulette-achievements-1';
 import { applyPackProgress, validatePackData } from './packs.mjs';
+import { recordsApiUrl } from './admin/config.js';
 
 const dir = '/data';
 
@@ -101,6 +102,19 @@ export async function fetchAchievements() {
     }
 }
 
+async function fetchDailyChallengeCompletions() {
+    const response = await fetch(`${recordsApiUrl}/api/daily-challenges`, { cache: 'no-store' });
+    if (!response.ok) throw new Error(`Daily challenge data request failed with HTTP ${response.status}.`);
+    const data = await response.json();
+    if (!data || !Array.isArray(data.completions) ||
+        data.completions.some((entry) =>
+            !entry || typeof entry.playerName !== 'string' ||
+            !Number.isSafeInteger(entry.count) || entry.count < 0)) {
+        throw new Error('Daily challenge data is invalid.');
+    }
+    return data.completions;
+}
+
 export async function fetchPacks() {
     try {
         const response = await fetch(`${dir}/_packs.json`, { cache: 'no-store' });
@@ -185,6 +199,7 @@ export async function fetchLeaderboard(levelList, achievementData, packData) {
     const packs = packData === undefined ? await fetchPacks() : packData;
     if (!achievements) throw new Error('Achievement data could not be loaded.');
     if (!packs) throw new Error('Pack data could not be loaded.');
+    const dailyChallengeCompletions = await fetchDailyChallengeCompletions();
 
     const errs = [];
     const levels = list.map(([level, err], rank) => {
@@ -200,7 +215,14 @@ export async function fetchLeaderboard(levelList, achievementData, packData) {
         levels,
         packs,
     );
-    const res = applyAchievementPoints(withPackProgress, achievements, list.length);
+    const dailyCompletionsByPlayer = new Map(dailyChallengeCompletions.map(({ playerName, count }) =>
+        [playerName.trim().toLocaleLowerCase(), count],
+    ));
+    const withDailyChallengeCompletions = withPackProgress.map((player) => ({
+        ...player,
+        dailyChallengeCompletions: dailyCompletionsByPlayer.get(player.user.trim().toLocaleLowerCase()) || 0,
+    }));
+    const res = applyAchievementPoints(withDailyChallengeCompletions, achievements, list.length);
 
     const allLevels = levels
         .filter(Boolean)

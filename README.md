@@ -87,7 +87,10 @@ After deploying, users can register from **Sign in**, sign in immediately, and
 request their exact leaderboard name. Approve a request only after confirming
 the player identity through a trusted channel. Approved users can configure
 their own profile; those public profile changes are committed to the configured
-GitHub branch.
+GitHub branch. Daily roulette victories are counted once per UTC date for
+approved, linked accounts and can be used as automatic achievement requirements.
+Apply the D1 migrations and deploy the Worker before publishing the website so
+the daily completion API is available.
 
 Accounts use a unique username; the system does not collect or send email.
 Usernames are case-insensitive and must contain 3-24 letters, numbers, or

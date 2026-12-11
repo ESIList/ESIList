@@ -7,6 +7,7 @@ export const achievementRuleTypes = [
     { id: 'completed_packs', label: 'Complete selected packs' },
     { id: 'completed_top', label: 'Complete a number of levels in the top N' },
     { id: 'completed_all_top', label: 'Complete all levels in the top N' },
+    { id: 'daily_challenges', label: 'Complete daily roulette challenges' },
 ];
 
 export function getAchievementRules(achievement) {
@@ -18,7 +19,7 @@ export function normalizeAchievementPlayer(name) {
     return String(name || '').trim().toLowerCase();
 }
 
-function meetsAchievementRule(rule, completedEvents, completedCount, verifiedCount, leaderboardPoints, rank, totalLevels, packProgress) {
+function meetsAchievementRule(rule, completedEvents, completedCount, verifiedCount, leaderboardPoints, rank, totalLevels, packProgress, dailyChallengeCompletions) {
     if (rule.type === 'completed') return completedCount >= rule.threshold;
     if (rule.type === 'verified') return verifiedCount >= rule.threshold;
     if (rule.type === 'points') return leaderboardPoints >= rule.threshold;
@@ -47,6 +48,7 @@ function meetsAchievementRule(rule, completedEvents, completedCount, verifiedCou
         }).length;
         return requiredCount > 0 && completedInTop >= requiredCount;
     }
+    if (rule.type === 'daily_challenges') return dailyChallengeCompletions >= rule.threshold;
     return false;
 }
 
@@ -63,6 +65,9 @@ export function calculatePlayerAchievements(data, player, rank, totalLevels = 0)
     const completedCount = completedEvents.length;
     const verifiedCount = Array.isArray(player.verified) ? player.verified.length : 0;
     const packProgress = Array.isArray(player.packProgress) ? player.packProgress : [];
+    const dailyChallengeCompletions = Number.isSafeInteger(player.dailyChallengeCompletions)
+        ? player.dailyChallengeCompletions
+        : 0;
     const rawLeaderboardPoints = Number(player.levelPoints ?? player.total);
     const leaderboardPoints = Number.isFinite(rawLeaderboardPoints) ? rawLeaderboardPoints : 0;
     const achievements = data.achievements.flatMap((achievement) => {
@@ -73,7 +78,7 @@ export function calculatePlayerAchievements(data, player, rank, totalLevels = 0)
         const rules = getAchievementRules(achievement);
         const automatic = rules.length > 0 &&
             rules.every((rule) =>
-                meetsAchievementRule(rule, completedEvents, completedCount, verifiedCount, leaderboardPoints, rank, totalLevels, packProgress),
+                meetsAchievementRule(rule, completedEvents, completedCount, verifiedCount, leaderboardPoints, rank, totalLevels, packProgress, dailyChallengeCompletions),
             );
         const earned = override ? override.granted : automatic;
         return earned ? [{ ...achievement, source: override ? 'admin' : 'automatic' }] : [];
@@ -156,7 +161,7 @@ export function validateAchievementData(data) {
             if (rule.type === 'completed_all_top') {
                 return !Number.isSafeInteger(rule.threshold) || rule.threshold < 1 || rule.threshold > 300;
             }
-            return !['completed', 'verified', 'points', 'rank'].includes(rule.type) ||
+            return !['completed', 'verified', 'points', 'rank', 'daily_challenges'].includes(rule.type) ||
                 !Number.isSafeInteger(rule.threshold) ||
                 rule.threshold < 1 ||
                 rule.threshold > (rule.type === 'rank' ? 300 : 1_000_000);

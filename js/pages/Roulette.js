@@ -1,14 +1,18 @@
-import { fetchList } from '../content.js';
+import { fetchList } from '../content.js?v=daily-roulette-achievements-1';
 import { getThumbnailFromId, getYoutubeIdFromUrl } from '../util.js';
 import {
     createRouletteShareValue,
     drawRouletteLevels,
     drawRouletteTarget,
+    drawRouletteTargets,
+    hasCompletedDailyChallenge,
     normalizeRouletteSession,
     parseRouletteShareValue,
     recordRouletteAbandonment,
     updateRouletteStats,
 } from '../roulette-state.mjs';
+import { recordsApiUrl } from '../admin/config.js';
+import { store } from '../main.js?v=daily-roulette-achievements-1';
 
 import Spinner from '../components/Spinner.js';
 import Btn from '../components/Btn.js';
@@ -64,7 +68,7 @@ export default {
                         </select>
                         <p class="type-label-md">{{ modeDescription }}</p>
                         <p v-if="mode === 'daily'" class="type-label-md">
-                            {{ $t('Daily challenge date (UTC): {date}', { date: dailyDate }) }}
+                            {{ $t('Daily challenge date (UTC): {date}', { date: challengeDate || dailyDate }) }}
                         </p>
                     </div>
                     <div class="check">
@@ -152,7 +156,7 @@ export default {
                             <div class="meta">
                                 <p>#{{ level.rank }}</p>
                                 <h2>{{ level.name }}</h2>
-                                <p v-if="mode === 'single'">{{ $t('Target: {percent}%', { percent: target }) }}</p>
+                                <p v-if="mode === 'single' || (mode === 'daily' && targets.length)">{{ $t('Target: {percent}%', { percent: mode === 'single' ? target : targets[i] }) }}</p>
                                 <p style="color: #00b54b; font-weight: 700">{{ progression[i] }}%</p>
                             </div>
                         </div>
@@ -165,7 +169,7 @@ export default {
                                 <p>#{{ currentLevel.rank }}</p>
                                 <h2>{{ currentLevel.name }}</h2>
                                 <p>{{ currentLevel.id }}</p>
-                                <p v-if="mode === 'single'">{{ $t('Target: {percent}%', { percent: target }) }}</p>
+                                <p v-if="mode === 'single' || mode === 'daily'">{{ $t('Target: {percent}%', { percent: mode === 'single' ? target : currentTarget }) }}</p>
                             </div>
                             <form class="actions" v-if="!givenUp">
                                 <input type="number" v-model="percentage" :placeholder="placeholder" :min="minimumPercentage" max=100>
@@ -211,6 +215,8 @@ export default {
         progression: [], // list of percentages completed
         mode: 'practice',
         target: null,
+        targets: [],
+        challengeDate: null,
         percentage: undefined,
         givenUp: false,
         showRemaining: false,
@@ -263,7 +269,7 @@ export default {
             const descriptions = {
                 practice: 'Normal mode draws up to 100 random matching levels, requiring a higher percentage on each level.',
                 single: 'Single draw picks one random matching level and a random minimum target from 1% to 100%.',
-                daily: 'Daily challenge gives everyone the same up to five levels each day with the same filters and rank range.',
+                daily: 'Daily roulette draws the same levels and random percentage targets for everyone using the same filters each day.',
             };
             return this.$t(descriptions[this.mode]);
         },
@@ -285,10 +291,17 @@ export default {
         minimumPercentage() {
             if (this.mode === 'practice') return this.currentPercentage + 1;
             if (this.mode === 'single' && this.target !== null) return this.target;
+            if (this.mode === 'daily' && this.targets.length) return this.currentTarget;
             return 1;
+        },
+        currentTarget() {
+            return this.targets[this.progression.length] || 1;
         },
         hasCompleted() {
             if (this.levels.length === 0) return false;
+            if (this.mode === 'daily' && this.targets.length) {
+                return hasCompletedDailyChallenge(this.targets, this.progression, this.levels.length);
+            }
             if (this.progression.length === this.levels.length) return true;
             return this.mode === 'practice' && this.currentPercentage >= 100;
         },
@@ -343,6 +356,8 @@ export default {
             this.progression = session.progression;
             this.mode = session.mode;
             this.target = session.target;
+            this.targets = session.targets;
+            this.challengeDate = session.challengeDate;
             this.applySettings(session.settings);
             this.givenUp = session.givenUp;
             this.showRemaining = session.showRemaining;
@@ -383,6 +398,8 @@ export default {
                     levels,
                     progression: shared.progression,
                     target: shared.target,
+                    targets: shared.targets,
+                    challengeDate: shared.challengeDate,
                     givenUp: shared.givenUp,
                     showRemaining: shared.showRemaining,
                 });
@@ -498,6 +515,8 @@ export default {
                 ].join('|');
                 this.levels = drawRouletteLevels(list, this.mode, seed);
                 this.target = this.mode === 'single' ? drawRouletteTarget() : null;
+                this.targets = this.mode === 'daily' ? drawRouletteTargets(this.levels, seed) : [];
+                this.challengeDate = this.mode === 'daily' ? this.dailyDate : null;
                 this.showRemaining = false;
                 this.givenUp = false;
                 this.progression = [];
@@ -519,6 +538,8 @@ export default {
                     levels: this.levels,
                     progression: this.progression,
                     target: this.target,
+                    targets: this.targets,
+                    challengeDate: this.challengeDate,
                     settings: this.getSettings(),
                     givenUp: this.givenUp,
                     showRemaining: this.showRemaining,
@@ -540,6 +561,8 @@ export default {
                     levels: this.levels,
                     progression: this.progression,
                     target: this.target,
+                    targets: this.targets,
+                    challengeDate: this.challengeDate,
                     givenUp: this.givenUp,
                     showRemaining: this.showRemaining,
                 });
@@ -578,6 +601,40 @@ export default {
             this.percentage = undefined;
 
             this.save();
+            if (this.mode === 'daily' && this.hasCompleted) this.recordDailyChallengeCompletion();
+        },
+        async recordDailyChallengeCompletion() {
+            if (!this.challengeDate || !hasCompletedDailyChallenge(this.targets, this.progression, this.levels.length)) {
+                this.showToast(this.$t('This saved Daily challenge cannot be counted. Start a new challenge to earn a completion.'));
+                return;
+            }
+            if (store.account.role !== 'user' || !store.account.token) {
+                this.showToast(this.$t('Sign in and link your approved player profile to count this completion.'));
+                return;
+            }
+            try {
+                const response = await fetch(`${recordsApiUrl}/api/account/daily-challenges`, {
+                    method: 'POST',
+                    headers: {
+                        Authorization: `Bearer ${store.account.token}`,
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ date: this.challengeDate }),
+                });
+                const result = await response.json();
+                if (!response.ok) {
+                    if (response.status === 401 || response.status === 403) {
+                        throw new Error(this.$t('Sign in and link your approved player profile to count this completion.'));
+                    }
+                    throw new Error(result.error || this.$t('Daily challenge completion could not be counted.'));
+                }
+                this.showToast(result.recorded
+                    ? this.$t('Daily challenge completion counted toward achievements ({count}).', { count: result.count })
+                    : this.$t('This daily challenge has already been counted.'));
+            } catch (error) {
+                console.error('Failed to record daily challenge completion.', error);
+                this.showToast(error.message || this.$t('Daily challenge completion could not be counted.'));
+            }
         },
         onGiveUp() {
             this.givenUp = true;
@@ -629,6 +686,8 @@ export default {
                 levels: this.levels,
                 progression: this.progression,
                 target: this.target,
+                targets: this.targets,
+                challengeDate: this.challengeDate,
                 settings: this.getSettings(),
                 givenUp: this.givenUp,
                 showRemaining: this.showRemaining,
@@ -647,6 +706,8 @@ export default {
                     levels: this.levels,
                     progression: this.progression,
                     target: this.target,
+                    targets: this.targets,
+                    challengeDate: this.challengeDate,
                     givenUp: this.givenUp,
                     showRemaining: this.showRemaining,
                 });

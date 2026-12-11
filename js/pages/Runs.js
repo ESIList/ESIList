@@ -1,6 +1,6 @@
-import { store } from "../main.js?v=profile-layout-compact-1";
+import { store } from "../main.js?v=daily-roulette-achievements-1";
 import { embed } from "../util.js";
-import { fetchEditors, fetchRuns } from "../content.js";
+import { fetchEditors, fetchRuns } from "../content.js?v=daily-roulette-achievements-1";
 
 import Spinner from "../components/Spinner.js";
 import LevelAuthors from "../components/List/LevelAuthors.js";

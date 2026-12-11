@@ -1,10 +1,10 @@
 import { recordsApiUrl } from '../admin/config.js';
 import filterRegistry, { normalizeFilterId } from '../components/List/Filters.js';
-import { fetchAchievements, fetchLeaderboard, fetchList, fetchPacks, fetchPlayerProfiles, fetchRuns } from '../content.js';
-import { validateAchievementData, normalizeAchievementPlayer, calculatePlayerAchievements, achievementRuleTypes, getAchievementRules } from '../achievements.mjs';
+import { fetchAchievements, fetchLeaderboard, fetchList, fetchPacks, fetchPlayerProfiles, fetchRuns } from '../content.js?v=daily-roulette-achievements-1';
+import { validateAchievementData, normalizeAchievementPlayer, calculatePlayerAchievements, achievementRuleTypes, getAchievementRules } from '../achievements.mjs?v=daily-roulette-achievements-1';
 import { normalizePackValue, validatePackData } from '../packs.mjs';
 import { getPlayerOwnedLevels } from '../profile.mjs';
-import { store } from '../main.js?v=profile-layout-compact-1';
+import { store } from '../main.js?v=daily-roulette-achievements-1';
 
 const levelNamePattern = /^[A-Za-z0-9][A-Za-z0-9 _'-]{0,99}$/;
 const achievementRuleDescriptions = {
@@ -16,6 +16,7 @@ const achievementRuleDescriptions = {
     completed_packs: 'Complete selected packs: {packs}',
     completed_top: 'Complete {threshold} levels within the top {top}',
     completed_all_top: 'Complete all levels in the top {threshold}',
+    daily_challenges: 'Complete {threshold} daily roulette challenges',
 };
 
 function emptyLevel(name = '') {

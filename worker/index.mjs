@@ -89,6 +89,7 @@ function isValidAchievementData(value) {
             typeof achievement.description !== 'string' || !achievement.description.trim() ||
             achievement.description.length > 500 ||
             typeof achievement.icon !== 'string' || !achievement.icon.trim() || achievement.icon.length > 16 ||
+            (achievement.secret !== undefined && typeof achievement.secret !== 'boolean') ||
             !Number.isSafeInteger(achievement.points) || achievement.points < 0 || achievement.points > 100_000) {
             return false;
         }
@@ -119,7 +120,7 @@ function isValidAchievementData(value) {
             if (rule.type === 'completed_all_top') {
                 return !Number.isSafeInteger(rule.threshold) || rule.threshold < 1 || rule.threshold > 300;
             }
-            return !['completed', 'verified', 'points', 'rank'].includes(rule.type) ||
+            return !['completed', 'verified', 'points', 'rank', 'daily_challenges'].includes(rule.type) ||
                 !Number.isSafeInteger(rule.threshold) ||
                 rule.threshold < 1 ||
                 rule.threshold > (rule.type === 'rank' ? 300 : 1_000_000);
@@ -531,6 +532,24 @@ export default {
         if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders });
 
         const url = new URL(request.url);
+        if (url.pathname === '/api/daily-challenges' && request.method === 'GET') {
+            try {
+                const result = await env.ACCOUNT_DB.prepare(
+                    `SELECT player_name AS playerName, COUNT(*) AS count
+                     FROM daily_challenge_completions
+                     GROUP BY player_name COLLATE NOCASE`,
+                ).all();
+                return jsonResponse({
+                    completions: (result.results || []).map(({ playerName, count }) => ({
+                        playerName,
+                        count: Number(count),
+                    })),
+                }, 200, corsHeaders);
+            } catch (error) {
+                console.error('Failed to load daily challenge completions.', error);
+                return jsonResponse({ error: 'Daily challenge data could not be loaded.' }, 503, corsHeaders);
+            }
+        }
         if (url.pathname === '/api/login' && request.method === 'POST') {
             if (!env.ADMIN_USERNAME || !env.ADMIN_PASSWORD || !env.SESSION_SECRET ||
                 env.SESSION_SECRET.length < 32) {

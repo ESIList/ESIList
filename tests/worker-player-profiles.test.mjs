@@ -134,6 +134,36 @@ test('stores profile images as binary Git blobs and validates customization data
     }
 });
 
+test('Worker accepts daily-challenge achievement rules during expected-data validation', async () => {
+    const token = await getAdminToken();
+    const achievements = {
+        achievements: [{
+            id: 'five-dailies',
+            name: 'Daily regular',
+            description: 'Complete five daily roulette challenges.',
+            icon: '🎯',
+            points: 10,
+            rules: [{ type: 'daily_challenges', threshold: 5 }],
+        }],
+        awards: [],
+    };
+    const response = await worker.fetch(new Request('https://worker.test/api/files', {
+        method: 'POST',
+        headers: {
+            Origin: origin,
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            files: [{ path: 'data/_achievements.json', content: '{}' }],
+            expectedAchievements: achievements,
+        }),
+    }), env);
+
+    assert.equal(response.status, 400);
+    assert.equal((await response.json()).error, 'Achievement data must contain valid definitions and player awards.');
+});
+
 test('allows HTTP only for the explicitly configured loopback development origin', async () => {
     const localOrigin = 'http://127.0.0.1:8765';
     const localEnv = {

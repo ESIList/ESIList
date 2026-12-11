@@ -4,6 +4,8 @@ import {
     createRouletteShareValue,
     drawRouletteLevels,
     drawRouletteTarget,
+    drawRouletteTargets,
+    hasCompletedDailyChallenge,
     normalizeRouletteSession,
     parseRouletteShareValue,
     recordRouletteAbandonment,
@@ -58,6 +60,31 @@ test('draws a random single-draw target and validates it through saved and share
     })), null);
 });
 
+test('draws repeatable per-level daily targets and keeps them in saved and shared sessions', () => {
+    const targets = drawRouletteTargets(levels.slice(0, 5), '2026-12-11|1|150||true|true|false');
+    assert.deepEqual(targets, drawRouletteTargets(levels.slice(0, 5), '2026-12-11|1|150||true|true|false'));
+    assert.equal(targets.length, 5);
+    assert.ok(targets.every((target) => Number.isInteger(target) && target >= 1 && target <= 100));
+
+    const session = {
+        mode: 'daily',
+        challengeDate: '2026-12-11',
+        targets,
+        levels: levels.slice(0, 5),
+        progression: [targets[0]],
+    };
+    assert.deepEqual(normalizeRouletteSession(session).targets, targets);
+    assert.deepEqual(parseRouletteShareValue(createRouletteShareValue(session)).targets, targets);
+    assert.equal(normalizeRouletteSession({ ...session, targets: [0, ...targets.slice(1)] }), null);
+    assert.equal(normalizeRouletteSession({
+        ...session,
+        progression: [targets[0] - 1],
+    }), null);
+    assert.equal(hasCompletedDailyChallenge(targets, [...targets.slice(0, -1), targets[4] - 1], 5), false);
+    assert.equal(hasCompletedDailyChallenge(targets, targets, 5), true);
+    assert.equal(normalizeRouletteSession({ ...session, challengeDate: '2026-99-99' }), null);
+});
+
 test('shares the selected level order and validates imported session progress', () => {
     const session = {
         mode: 'daily',
@@ -72,6 +99,8 @@ test('shares the selected level order and validates imported session progress', 
     assert.deepEqual(parseRouletteShareValue(payload), {
         mode: 'daily',
         target: null,
+        targets: [],
+        challengeDate: null,
         settings: {
             useMainList: true,
             useExtendedList: true,

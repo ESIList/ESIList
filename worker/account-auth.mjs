@@ -332,6 +332,44 @@ export async function handleAccountRoute(request, url, env, corsHeaders, session
         }, 200, corsHeaders);
     }
 
+    if (pathname === '/api/account/daily-challenges' && request.method === 'POST') {
+        const account = await requireUser(session, env);
+        if (!account) return jsonResponse({ error: 'Authentication required.' }, 401, corsHeaders);
+        let body;
+        try {
+            body = await readJson(request);
+        } catch (error) {
+            return jsonResponse({ error: error.message }, error.message.includes('4 KB') ? 413 : 400, corsHeaders);
+        }
+        const challengeDate = body?.date;
+        const today = new Date();
+        const todayString = today.toISOString().slice(0, 10);
+        const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+        if (typeof challengeDate !== 'string' ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(challengeDate) ||
+            ![todayString, yesterday].includes(challengeDate)) {
+            return jsonResponse({ error: 'The daily challenge date is invalid or expired.' }, 400, corsHeaders);
+        }
+        const link = await db.prepare(
+            'SELECT player_name FROM player_links WHERE account_id = ? AND status = ?',
+        ).bind(account.id, 'approved').first();
+        if (!link) return jsonResponse({ error: 'Your player link has not been approved.' }, 403, corsHeaders);
+        const completedAt = new Date().toISOString();
+        const inserted = await db.prepare(
+            `INSERT OR IGNORE INTO daily_challenge_completions
+                (account_id, player_name, challenge_date, completed_at)
+             VALUES (?, ?, ?, ?)`,
+        ).bind(account.id, link.player_name, challengeDate, completedAt).run();
+        const count = await db.prepare(
+            `SELECT COUNT(*) AS count FROM daily_challenge_completions
+             WHERE player_name = ? COLLATE NOCASE`,
+        ).bind(link.player_name).first();
+        return jsonResponse({
+            recorded: inserted.meta?.changes === 1,
+            count: Number(count?.count || 0),
+        }, 200, corsHeaders);
+    }
+
     if (pathname === '/api/account/record-submissions' && request.method === 'GET') {
         const account = await requireUser(session, env);
         if (!account) return jsonResponse({ error: 'Authentication required.' }, 401, corsHeaders);

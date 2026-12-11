@@ -143,6 +143,40 @@ test('supports automatic rules for verified-level counts and leaderboard points'
     assert.equal(result.totalPoints, 20);
 });
 
+test('grants daily roulette achievements at the configured completion count', () => {
+    const catalog = {
+        achievements: [{
+            id: 'daily-roulette-five',
+            name: 'Daily regular',
+            description: 'Complete five daily roulette challenges.',
+            icon: '🎯',
+            points: 20,
+            rules: [{ type: 'daily_challenges', threshold: 5 }],
+        }],
+        awards: [],
+    };
+
+    assert.equal(validateAchievementData(catalog), true);
+    assert.deepEqual(calculatePlayerAchievements(catalog, {
+        ...player,
+        dailyChallengeCompletions: 4,
+    }, 1).achievements, []);
+    assert.deepEqual(
+        calculatePlayerAchievements(catalog, {
+            ...player,
+            dailyChallengeCompletions: 5,
+        }, 1).achievements.map(({ id }) => id),
+        ['daily-roulette-five'],
+    );
+    assert.equal(validateAchievementData({
+        ...catalog,
+        achievements: [{
+            ...catalog.achievements[0],
+            rules: [{ type: 'daily_challenges', threshold: 0 }],
+        }],
+    }), false);
+});
+
 test('secret achievements keep their real details when earned but require a boolean flag', () => {
     const secretAchievement = {
         id: 'secret-find',

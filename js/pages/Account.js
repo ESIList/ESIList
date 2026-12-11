@@ -1,7 +1,7 @@
 import { recordsApiUrl } from '../admin/config.js';
-import { fetchLeaderboard, fetchList, fetchPlayerProfiles, fetchRuns } from '../content.js?v=record-submissions-1';
+import { fetchLeaderboard, fetchList, fetchPlayerProfiles, fetchRuns } from '../content.js?v=daily-roulette-achievements-1';
 import { getPlayerOwnedLevels } from '../profile.mjs';
-import { store } from '../main.js?v=profile-layout-compact-1';
+import { store } from '../main.js?v=daily-roulette-achievements-1';
 
 const profileSections = [
     { id: 'summary', label: 'Statistics' },

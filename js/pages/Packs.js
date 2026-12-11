@@ -1,4 +1,4 @@
-import { fetchList, fetchPacks } from "../content.js";
+import { fetchList, fetchPacks } from "../content.js?v=daily-roulette-achievements-1";
 import Spinner from "../components/Spinner.js";
 
 export default {

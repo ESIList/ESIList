@@ -116,6 +116,24 @@ export function drawRouletteTarget(random = Math.random) {
     return Math.floor(value * 100) + 1;
 }
 
+export function drawRouletteTargets(levels, seed) {
+    if (!Array.isArray(levels)) throw new TypeError('Levels must be an array.');
+    const random = seededRandom(`${seed}|targets`);
+    return levels.map(() => drawRouletteTarget(random));
+}
+
+export function hasCompletedDailyChallenge(targets, progression, levelCount) {
+    return Array.isArray(targets) && targets.length === levelCount && levelCount > 0 &&
+        Array.isArray(progression) && progression.length === levelCount &&
+        progression.every((percentage, index) => percentage >= targets[index]);
+}
+
+function isValidChallengeDate(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const date = new Date(`${value}T00:00:00.000Z`);
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
 function normalizeProgression(progression, levelCount, mode, target) {
     if (!Array.isArray(progression) || progression.length > levelCount) return null;
     let previous = 0;
@@ -132,6 +150,22 @@ function normalizeProgression(progression, levelCount, mode, target) {
         previous = value;
     }
     return [...progression];
+}
+
+function normalizeTargets(targets, mode, levelCount) {
+    if (targets === undefined && mode === 'daily') return [];
+    if (mode !== 'daily') {
+        return targets === undefined || targets === null ||
+            (Array.isArray(targets) && targets.length === 0)
+            ? []
+            : null;
+    }
+    if (!Array.isArray(targets) ||
+        (targets.length !== 0 && targets.length !== levelCount) ||
+        targets.some((value) => !Number.isInteger(value) || value < 1 || value > 100)) {
+        return null;
+    }
+    return [...targets];
 }
 
 export function normalizeRouletteSession(session) {
@@ -158,11 +192,22 @@ export function normalizeRouletteSession(session) {
         });
     }
 
+    const targets = normalizeTargets(session.targets, mode, levels.length);
+    if (!targets) return null;
     const progression = normalizeProgression(session.progression, levels.length, mode, target);
-    if (!progression) return null;
+    if (!progression ||
+        (mode === 'daily' && targets.length &&
+            progression.some((value, index) => value < targets[index]))) return null;
+    const challengeDate = session.challengeDate === undefined ? null : session.challengeDate;
+    if (challengeDate !== null &&
+        (mode !== 'daily' || !isValidChallengeDate(challengeDate))) {
+        return null;
+    }
     return {
         mode,
         target,
+        targets,
+        challengeDate,
         settings: normalizeRouletteSettings(session.settings),
         levels,
         progression,
@@ -181,6 +226,8 @@ export function createRouletteShareValue(session) {
         version: 1,
         mode: normalized.mode,
         target: normalized.target,
+        targets: normalized.targets,
+        challengeDate: normalized.challengeDate,
         settings: normalized.settings,
         ids: normalized.levels.map((level) => level.id),
         progression: normalized.progression,
@@ -220,12 +267,23 @@ export function parseRouletteShareValue(value) {
         target !== null &&
         (payload.mode !== 'single' || !Number.isInteger(target) || target < 1 || target > 100)
     ) return null;
+    const targets = normalizeTargets(payload.targets, payload.mode, ids.length);
+    if (!targets) return null;
     const progression = normalizeProgression(payload.progression, ids.length, payload.mode, target);
-    if (!progression) return null;
+    if (!progression ||
+        (payload.mode === 'daily' && targets.length &&
+            progression.some((value, index) => value < targets[index]))) return null;
+    const challengeDate = payload.challengeDate === undefined ? null : payload.challengeDate;
+    if (challengeDate !== null &&
+        (payload.mode !== 'daily' || !isValidChallengeDate(challengeDate))) {
+        return null;
+    }
 
     return {
         mode: payload.mode,
         target,
+        targets,
+        challengeDate,
         settings: normalizeRouletteSettings(payload.settings),
         ids,
         progression,
