@@ -235,6 +235,86 @@
     background: var(--color-surface);
 }
 
+.account-record-submissions {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1.25rem;
+    padding: 1.25rem;
+    border: 1px solid var(--color-background-hover);
+    border-radius: 0.75rem;
+    background: var(--color-surface);
+}
+
+.account-record-submissions h2,
+.account-record-submission-list h3 {
+    font-size: 1.2rem;
+}
+
+.account-record-form {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
+    gap: 0.9rem;
+}
+
+.account-record-form label {
+    display: grid;
+    gap: 0.4rem;
+    font-weight: 700;
+}
+
+.account-record-form input:not([type="checkbox"]),
+.account-record-form select {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--color-background-hover);
+    border-radius: 0.45rem;
+    background: var(--color-background);
+    color: var(--color-on-background);
+    font: inherit;
+}
+
+.account-record-form > button {
+    justify-self: start;
+}
+
+.account-record-submission-list {
+    display: grid;
+    gap: 0.65rem;
+}
+
+.account-record-submission {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.8rem 1rem;
+    border: 1px solid var(--color-background-hover);
+    border-radius: 0.55rem;
+}
+
+.account-record-submission > div {
+    display: grid;
+    gap: 0.25rem;
+}
+
+.account-record-status {
+    padding: 0.25rem 0.6rem;
+    border-radius: 999px;
+    background: var(--color-background-hover);
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.account-record-status-approved {
+    color: #16794c;
+}
+
+.account-record-status-rejected {
+    color: #b42318;
+}
+
 .account-editor-layout {
     display: grid;
     grid-template-columns: minmax(0, 0.9fr) minmax(22rem, 1.1fr);
@@ -310,6 +390,16 @@
 
 @media (max-width: 1200px), (pointer: coarse) {
     .account-editor-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .account-record-form {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 650px) {
+    .account-record-form {
         grid-template-columns: minmax(0, 1fr);
     }
 

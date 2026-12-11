@@ -33,6 +33,46 @@ function isValidProfileLink(link) {
     }
 }
 
+function isValidRecordDate(value) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!match) return false;
+    const [, year, month, day] = match.map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    return date.getUTCFullYear() === year &&
+        date.getUTCMonth() === month - 1 &&
+        date.getUTCDate() === day;
+}
+
+function decodeGithubJson(content) {
+    return JSON.parse(new TextDecoder().decode(
+        Uint8Array.from(atob(content.replace(/\n/g, '')), (character) => character.charCodeAt(0)),
+    ));
+}
+
+function isValidRecordLink(value) {
+    if (!value || value === 'No video') return true;
+    if (typeof value !== 'string' || value.length > 500) return false;
+    try {
+        const url = new URL(value);
+        return url.protocol === 'https:' && Boolean(url.hostname) &&
+            !url.username && !url.password;
+    } catch {
+        return false;
+    }
+}
+
+function recordMatches(existing, playerName, record) {
+    return existing && !Array.isArray(existing) && typeof existing === 'object' &&
+        typeof existing.user === 'string' &&
+        existing.user.toLocaleLowerCase() === playerName.toLocaleLowerCase() &&
+        existing.date === record.date &&
+        Number(existing.percent) === record.percent &&
+        (existing.link || 'No video') === record.link &&
+        (existing.hz ?? null) === (record.hz ?? null) &&
+        (existing.phrase || '') === (record.phrase || '') &&
+        Boolean(existing.mobile) === Boolean(record.mobile);
+}
+
 function isValidAchievementData(value) {
     if (!value || Array.isArray(value) || typeof value !== 'object' ||
         !Array.isArray(value.achievements) || value.achievements.length > 500 ||
@@ -310,7 +350,7 @@ async function githubRequest(url, env, options = {}) {
     return body;
 }
 
-async function saveFiles(files, deletePaths, expectedIndexes, expectedChangelog, expectedAchievements, expectedPacks, env, expectedPlayerProfiles = null) {
+async function saveFiles(files, deletePaths, expectedIndexes, expectedChangelog, expectedAchievements, expectedPacks, env, expectedPlayerProfiles = null, expectedFiles = null) {
     if (!env.GITHUB_TOKEN) throw new Error('The records service is missing its GitHub token.');
     const [owner, repository] = (env.GITHUB_REPOSITORY || '').split('/');
     if (!owner || !repository || !env.GITHUB_BRANCH) throw new Error('The GitHub repository is not configured.');
@@ -415,6 +455,17 @@ async function saveFiles(files, deletePaths, expectedIndexes, expectedChangelog,
             throw error;
         }
     }
+    if (expectedFiles) {
+        for (const [path, expectedFile] of Object.entries(expectedFiles)) {
+            const latestFileResponse = await githubRequest(`${api}/contents/${path}?ref=${branch}`, env);
+            const latestFile = decodeGithubJson(latestFileResponse.content);
+            if (JSON.stringify(latestFile) !== JSON.stringify(expectedFile)) {
+                const error = new Error(`${path} changed while the record was being reviewed.`);
+                error.status = 422;
+                throw error;
+            }
+        }
+    }
     const fileEntries = await Promise.all(files.map(async ({ path, content, encoding }) => {
         const entry = { path, mode: '100644', type: 'blob' };
         if (encoding === 'base64') {
@@ -513,6 +564,242 @@ export default {
         const session = await readSession(request, env);
         const accountResponse = await handleAccountRoute(request, url, env, corsHeaders, session);
         if (accountResponse) return accountResponse;
+
+        if (url.pathname === '/api/account/record-submissions' && request.method === 'POST') {
+            if (session?.role !== 'user') {
+                return jsonResponse({ error: 'Account access required.' }, 401, corsHeaders);
+            }
+            let account;
+            try {
+                account = await getAuthenticatedAccount(session, env);
+            } catch (error) {
+                return jsonResponse({ error: error.message }, 503, corsHeaders);
+            }
+            if (!account) return jsonResponse({ error: 'Your account session has expired.' }, 401, corsHeaders);
+
+            if (Number(request.headers.get('Content-Length') || 0) > 4_000) {
+                return jsonResponse({ error: 'Request exceeds the 4 KB limit.' }, 413, corsHeaders);
+            }
+            let body;
+            try {
+                const rawBody = await request.text();
+                if (textEncoder.encode(rawBody).length > 4_000) {
+                    return jsonResponse({ error: 'Request exceeds the 4 KB limit.' }, 413, corsHeaders);
+                }
+                body = JSON.parse(rawBody);
+            } catch {
+                return jsonResponse({ error: 'Invalid request body.' }, 400, corsHeaders);
+            }
+            if (!body || Array.isArray(body) || typeof body !== 'object' ||
+                typeof body.levelPath !== 'string' ||
+                !/^[A-Za-z0-9][A-Za-z0-9 _'-]{0,99}$/.test(body.levelPath) ||
+                typeof body.date !== 'string' || !isValidRecordDate(body.date) ||
+                typeof body.percent !== 'number' || !Number.isFinite(body.percent) ||
+                body.percent < 0 || body.percent > 100 ||
+                (body.link !== undefined && typeof body.link !== 'string') ||
+                !isValidRecordLink(body.link?.trim() || 'No video') ||
+                (body.hz !== undefined && body.hz !== null && body.hz !== '' &&
+                    (!Number.isSafeInteger(body.hz) || body.hz < 1 || body.hz > 1000)) ||
+                (body.phrase !== undefined &&
+                    (typeof body.phrase !== 'string' || body.phrase.trim().length > 100)) ||
+                (body.mobile !== undefined && typeof body.mobile !== 'boolean')) {
+                return jsonResponse({ error: 'The record details are invalid.' }, 400, corsHeaders);
+            }
+
+            try {
+                const link = await env.ACCOUNT_DB.prepare(
+                    'SELECT player_name FROM player_links WHERE account_id = ? AND status = ?',
+                ).bind(account.id, 'approved').first();
+                if (!link) return jsonResponse({ error: 'Your player link has not been approved.' }, 403, corsHeaders);
+
+                if (!env.GITHUB_TOKEN) throw new Error('The records service is missing its GitHub token.');
+                const [owner, repository] = (env.GITHUB_REPOSITORY || '').split('/');
+                if (!owner || !repository || !env.GITHUB_BRANCH) {
+                    throw new Error('The GitHub repository is not configured.');
+                }
+                const api = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}`;
+                const branch = encodeURIComponent(env.GITHUB_BRANCH);
+                const listResponse = await githubRequest(`${api}/contents/data/_list.json?ref=${branch}`, env);
+                const levelNames = decodeGithubJson(listResponse.content);
+                if (!Array.isArray(levelNames) || !levelNames.includes(body.levelPath)) {
+                    return jsonResponse({ error: 'Records can only be submitted for existing levels.' }, 400, corsHeaders);
+                }
+                const levelResponse = await githubRequest(
+                    `${api}/contents/data/${encodeURIComponent(body.levelPath)}.json?ref=${branch}`,
+                    env,
+                );
+                const level = decodeGithubJson(levelResponse.content);
+                if (!level || typeof level.name !== 'string' || !Array.isArray(level.records)) {
+                    throw new Error('The selected level data is invalid.');
+                }
+
+                const pending = await env.ACCOUNT_DB.prepare(
+                    `SELECT COUNT(*) AS count FROM record_submissions
+                     WHERE account_id = ? AND status IN (?, ?)`,
+                ).bind(account.id, 'pending', 'processing').first();
+                if (Number(pending?.count || 0) >= 10) {
+                    return jsonResponse({ error: 'You already have 10 records awaiting review.' }, 409, corsHeaders);
+                }
+
+                const record = {
+                    date: body.date,
+                    link: body.link?.trim() || 'No video',
+                    percent: body.percent,
+                };
+                if (body.hz !== undefined && body.hz !== null && body.hz !== '') record.hz = body.hz;
+                if (body.phrase?.trim()) record.phrase = body.phrase.trim();
+                if (body.mobile) record.mobile = true;
+                if (level.records.some((existing) => recordMatches(existing, link.player_name, record))) {
+                    return jsonResponse({ error: 'This record is already on the level.' }, 409, corsHeaders);
+                }
+                const duplicate = await env.ACCOUNT_DB.prepare(
+                    `SELECT id FROM record_submissions
+                     WHERE account_id = ? AND level_path = ? AND record_json = ? AND status IN (?, ?)`,
+                ).bind(account.id, body.levelPath, JSON.stringify(record), 'pending', 'processing').first();
+                if (duplicate) {
+                    return jsonResponse({ error: 'This record is already awaiting review.' }, 409, corsHeaders);
+                }
+
+                const id = crypto.randomUUID();
+                const createdAt = new Date().toISOString();
+                try {
+                    await env.ACCOUNT_DB.prepare(
+                        `INSERT INTO record_submissions
+                            (id, account_id, player_name, level_path, record_json, status, created_at, reviewed_at)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, NULL)`,
+                    ).bind(
+                        id,
+                        account.id,
+                        link.player_name,
+                        body.levelPath,
+                        JSON.stringify(record),
+                        'pending',
+                        createdAt,
+                    ).run();
+                } catch (error) {
+                    if (/unique|constraint/i.test(error.message)) {
+                        return jsonResponse({ error: 'This record is already awaiting review.' }, 409, corsHeaders);
+                    }
+                    throw error;
+                }
+                return jsonResponse({
+                    submission: {
+                        id,
+                        playerName: link.player_name,
+                        levelPath: body.levelPath,
+                        record,
+                        status: 'pending',
+                        createdAt,
+                    },
+                }, 201, corsHeaders);
+            } catch (error) {
+                return jsonResponse({ error: error.message }, error.status ? 502 : 400, corsHeaders);
+            }
+        }
+
+        const recordSubmissionMatch = /^\/api\/admin\/record-submissions\/([0-9a-f-]{36})$/.exec(url.pathname);
+        if (recordSubmissionMatch && request.method === 'POST') {
+            if (session?.role !== 'admin') {
+                return jsonResponse({ error: 'Admin access required.' }, 403, corsHeaders);
+            }
+            let body;
+            try {
+                body = await request.json();
+            } catch {
+                return jsonResponse({ error: 'Invalid request body.' }, 400, corsHeaders);
+            }
+            if (!body || Array.isArray(body) || typeof body !== 'object' ||
+                !['approve', 'reject'].includes(body.action)) {
+                return jsonResponse({ error: 'Choose approve or reject.' }, 400, corsHeaders);
+            }
+
+            const db = env.ACCOUNT_DB;
+            const submissionId = recordSubmissionMatch[1];
+            const now = new Date().toISOString();
+            if (body.action === 'reject') {
+                const rejected = await db.prepare(
+                    `UPDATE record_submissions SET status = ?, reviewed_at = ?
+                     WHERE id = ? AND status = ?`,
+                ).bind('rejected', now, submissionId, 'pending').run();
+                if (rejected.meta?.changes !== 1) {
+                    return jsonResponse({ error: 'This submission is no longer awaiting review.' }, 409, corsHeaders);
+                }
+                return jsonResponse({ status: 'rejected' }, 200, corsHeaders);
+            }
+
+            const retryBefore = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+            const claimed = await db.prepare(
+                `UPDATE record_submissions SET status = ?, reviewed_at = ?
+                 WHERE id = ? AND (status = ? OR (status = ? AND reviewed_at < ?))`,
+            ).bind('processing', now, submissionId, 'pending', 'processing', retryBefore).run();
+            if (claimed.meta?.changes !== 1) {
+                return jsonResponse({ error: 'This submission is already being reviewed or is no longer pending.' }, 409, corsHeaders);
+            }
+
+            try {
+                const submission = await db.prepare(
+                    `SELECT id, player_name AS playerName, level_path AS levelPath, record_json AS recordJson
+                     FROM record_submissions WHERE id = ?`,
+                ).bind(submissionId).first();
+                if (!submission) return jsonResponse({ error: 'Record submission not found.' }, 404, corsHeaders);
+
+                const record = JSON.parse(submission.recordJson);
+                if (!env.GITHUB_TOKEN) throw new Error('The records service is missing its GitHub token.');
+                const [owner, repository] = (env.GITHUB_REPOSITORY || '').split('/');
+                if (!owner || !repository || !env.GITHUB_BRANCH) {
+                    throw new Error('The GitHub repository is not configured.');
+                }
+                const api = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}`;
+                const branch = encodeURIComponent(env.GITHUB_BRANCH);
+                const listResponse = await githubRequest(`${api}/contents/data/_list.json?ref=${branch}`, env);
+                const levelNames = decodeGithubJson(listResponse.content);
+                if (!Array.isArray(levelNames) || !levelNames.includes(submission.levelPath)) {
+                    throw new Error('The level no longer exists in the list.');
+                }
+                const path = `data/${submission.levelPath}.json`;
+                const levelResponse = await githubRequest(`${api}/contents/${path}?ref=${branch}`, env);
+                const level = decodeGithubJson(levelResponse.content);
+                if (!level || typeof level.name !== 'string' || !Array.isArray(level.records)) {
+                    throw new Error('The selected level data is invalid.');
+                }
+
+                const approvedRecord = { user: submission.playerName, ...record };
+                if (!level.records.some((existing) =>
+                    recordMatches(existing, submission.playerName, record),
+                )) {
+                    const updatedLevel = { ...level, records: [...level.records, approvedRecord] };
+                    const file = parseAllowedFile({ path, content: JSON.stringify(updatedLevel, null, 4) });
+                    await saveFiles(
+                        [file],
+                        [],
+                        {},
+                        null,
+                        null,
+                        null,
+                        env,
+                        null,
+                        { 'data/_list.json': levelNames, [path]: level },
+                    );
+                }
+
+                await db.prepare(
+                    `UPDATE record_submissions SET status = ?, reviewed_at = ?
+                     WHERE id = ? AND status = ?`,
+                ).bind('approved', new Date().toISOString(), submissionId, 'processing').run();
+                return jsonResponse({ status: 'approved' }, 200, corsHeaders);
+            } catch (error) {
+                await db.prepare(
+                    `UPDATE record_submissions SET status = ?, reviewed_at = NULL
+                     WHERE id = ? AND status = ?`,
+                ).bind('pending', submissionId, 'processing').run();
+                const status = error.status === 422 ? 409 : error.status ? 502 : 400;
+                return jsonResponse({
+                    error: status === 409
+                        ? 'The level changed while the record was being reviewed. Reload and retry.'
+                        : error.message,
+                }, status, corsHeaders);
+            }
+        }
 
         if (url.pathname === '/api/account/profile' && request.method === 'POST') {
             if (session?.role !== 'user') {

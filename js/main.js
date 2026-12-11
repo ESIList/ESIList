@@ -1,5 +1,5 @@
-import routes from './routes.js?v=accounts-3';
-import { translate } from './i18n.js';
+import routes from './routes.js?v=admin-sections-1';
+import { translate } from './i18n.js?v=admin-sections-1';
 
 const themes = [
     { id: 'violet', name: 'Violet', hue: 270, shade: 20 },

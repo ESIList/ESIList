@@ -194,12 +194,16 @@ export async function handleAccountRoute(request, url, env, corsHeaders, session
     const isAdminLinkRoute = pathname === '/api/admin/player-links' ||
         pathname.startsWith('/api/admin/player-links/');
     const isAdminRecoveryRoute = pathname === '/api/admin/account-recovery';
-    const isAdminRoute = isAdminLinkRoute || isAdminRecoveryRoute;
+    const isAdminRecordSubmissionRoute = pathname === '/api/admin/record-submissions' ||
+        pathname.startsWith('/api/admin/record-submissions/');
+    const isAdminRoute = isAdminLinkRoute || isAdminRecoveryRoute || isAdminRecordSubmissionRoute;
     if (!isAccountRoute && !isAdminRoute) return null;
     if (isAdminRoute && session?.role !== 'admin') {
         return jsonResponse({ error: 'Admin access required.' }, 403, corsHeaders);
     }
     if (pathname === '/api/account/profile' && request.method === 'POST') return null;
+    if (pathname === '/api/account/record-submissions' && request.method === 'POST') return null;
+    if (isAdminRecordSubmissionRoute && request.method === 'POST') return null;
 
     let db;
     try {
@@ -328,6 +332,31 @@ export async function handleAccountRoute(request, url, env, corsHeaders, session
         }, 200, corsHeaders);
     }
 
+    if (pathname === '/api/account/record-submissions' && request.method === 'GET') {
+        const account = await requireUser(session, env);
+        if (!account) return jsonResponse({ error: 'Authentication required.' }, 401, corsHeaders);
+        const link = await db.prepare(
+            'SELECT player_name FROM player_links WHERE account_id = ? AND status = ?',
+        ).bind(account.id, 'approved').first();
+        if (!link) return jsonResponse({ error: 'Your player link has not been approved.' }, 403, corsHeaders);
+        const result = await db.prepare(
+            `SELECT id, player_name AS playerName, level_path AS levelPath, record_json AS recordJson,
+                status, created_at AS createdAt, reviewed_at AS reviewedAt
+             FROM record_submissions WHERE account_id = ? ORDER BY created_at DESC LIMIT 50`,
+        ).bind(account.id).all();
+        return jsonResponse({
+            submissions: (result.results || []).map((submission) => ({
+                id: submission.id,
+                playerName: submission.playerName,
+                levelPath: submission.levelPath,
+                record: JSON.parse(submission.recordJson),
+                status: submission.status,
+                createdAt: submission.createdAt,
+                reviewedAt: submission.reviewedAt,
+            })),
+        }, 200, corsHeaders);
+    }
+
     if (pathname === '/api/account/player-link' && request.method === 'POST') {
         const account = await requireUser(session, env);
         if (!account) return jsonResponse({ error: 'Authentication required.' }, 401, corsHeaders);
@@ -399,6 +428,31 @@ export async function handleAccountRoute(request, url, env, corsHeaders, session
                 return jsonResponse({ error: error.message }, 500, corsHeaders);
             }
             return jsonResponse({ message: body.action === 'approve' ? 'Player link approved.' : 'Request rejected.' }, 200, corsHeaders);
+        }
+    }
+
+    if (isAdminRecordSubmissionRoute) {
+        if (pathname === '/api/admin/record-submissions' && request.method === 'GET') {
+            const result = await db.prepare(
+                `SELECT record_submissions.id, record_submissions.player_name AS playerName,
+                    record_submissions.level_path AS levelPath, record_submissions.record_json AS recordJson,
+                    record_submissions.status, record_submissions.created_at AS createdAt,
+                    record_submissions.reviewed_at AS reviewedAt, accounts.username
+                 FROM record_submissions JOIN accounts ON accounts.id = record_submissions.account_id
+                 WHERE record_submissions.status IN (?, ?) ORDER BY record_submissions.created_at`,
+            ).bind('pending', 'processing').all();
+            return jsonResponse({
+                submissions: (result.results || []).map((submission) => ({
+                    id: submission.id,
+                    playerName: submission.playerName,
+                    levelPath: submission.levelPath,
+                    record: JSON.parse(submission.recordJson),
+                    status: submission.status,
+                    createdAt: submission.createdAt,
+                    reviewedAt: submission.reviewedAt,
+                    username: submission.username,
+                })),
+            }, 200, corsHeaders);
         }
     }
 

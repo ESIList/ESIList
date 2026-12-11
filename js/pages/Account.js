@@ -1,6 +1,7 @@
 import { recordsApiUrl } from '../admin/config.js';
-import { fetchAchievements, fetchList, fetchPlayerProfiles, fetchRuns } from '../content.js';
-import { store } from '../main.js?v=accounts-3';
+import { fetchLeaderboard, fetchList, fetchPlayerProfiles, fetchRuns } from '../content.js?v=record-submissions-1';
+import { getPlayerOwnedLevels } from '../profile.mjs';
+import { store } from '../main.js?v=admin-sections-1';
 
 const profileSections = [
     { id: 'summary', label: 'Statistics' },
@@ -128,13 +129,16 @@ export default {
                             </p>
                             <p class="account-hint">{{ $t('Use a PNG, JPEG, or WebP image up to 512 KB.') }}</p>
                             <label>{{ $t('Profile links') }}<textarea v-model="draft.linksText" rows="4" :placeholder="$t('One per line: label | https://example.com')" :disabled="busy"></textarea></label>
+                            <p class="account-hint">{{ $t('Only unlocked achievements and completed or verified levels can be featured.') }}</p>
                             <label>{{ $t('Featured achievements') }}
                                 <select v-model="draft.featuredAchievements" multiple size="5" :disabled="busy">
+                                    <option v-if="!achievements.length" disabled>{{ $t('No earned achievements available.') }}</option>
                                     <option v-for="achievement in achievements" :key="achievement.id" :value="achievement.id">{{ achievement.icon }} {{ achievement.name }}</option>
                                 </select>
                             </label>
                             <label>{{ $t('Featured levels') }}
                                 <select v-model="draft.featuredLevels" multiple size="5" :disabled="busy">
+                                    <option v-if="!levels.length" disabled>{{ $t('No completed or verified levels available.') }}</option>
                                     <option v-for="level in levels" :key="level.name" :value="level.name">#{{ level.rank }} {{ level.name }}</option>
                                 </select>
                             </label>
@@ -174,6 +178,43 @@ export default {
                         </aside>
                     </section>
 
+                    <section v-if="accountInfo.linkStatus === 'approved' && profileLoaded" class="account-record-submissions">
+                        <div>
+                            <h2>{{ $t('Submit a record') }}</h2>
+                            <p class="account-hint">{{ $t('Submit a record for an existing level. An administrator will review it before it appears on the leaderboard.') }}</p>
+                        </div>
+                        <form class="account-record-form" @submit.prevent="submitRecord">
+                            <label>{{ $t('Level') }}
+                                <select v-model="recordDraft.levelPath" required :disabled="busy || !recordLevels.length">
+                                    <option value="" disabled>{{ $t('Select a level') }}</option>
+                                    <option v-for="level in recordLevels" :key="level.path" :value="level.path">#{{ level.rank }} {{ level.name }}</option>
+                                </select>
+                            </label>
+                            <label>{{ $t('Date') }}<input v-model="recordDraft.date" type="date" required :disabled="busy"></label>
+                            <label>{{ $t('Percent') }}<input v-model.number="recordDraft.percent" type="number" min="0" max="100" step="any" required :disabled="busy"></label>
+                            <label>{{ $t('Video link (optional)') }}<input v-model.trim="recordDraft.link" type="url" maxlength="500" :disabled="busy"></label>
+                            <label>{{ $t('Hz (optional)') }}<input v-model.number="recordDraft.hz" type="number" min="1" max="1000" step="1" :disabled="busy"></label>
+                            <label>{{ $t('Phrase (optional)') }}<input v-model.trim="recordDraft.phrase" maxlength="100" :disabled="busy"></label>
+                            <label class="admin-records-featured">
+                                <input v-model="recordDraft.mobile" type="checkbox" :disabled="busy">
+                                {{ $t('Played on mobile') }}
+                            </label>
+                            <button class="admin-records-button" type="submit" :disabled="busy || !recordLevels.length">{{ $t('Submit record for review') }}</button>
+                        </form>
+
+                        <div class="account-record-submission-list">
+                            <h3>{{ $t('Your record submissions') }}</h3>
+                            <p v-if="!recordSubmissions.length" class="account-hint">{{ $t('You have not submitted any records yet.') }}</p>
+                            <article v-for="submission in recordSubmissions" :key="submission.id" class="account-record-submission">
+                                <div>
+                                    <strong>{{ recordLevelName(submission.levelPath) }}</strong>
+                                    <span>{{ submission.record.date }} · {{ submission.record.percent }}%</span>
+                                </div>
+                                <span class="account-record-status" :class="'account-record-status-' + submission.status">{{ $t(submission.status) }}</span>
+                            </article>
+                        </div>
+                    </section>
+
                     <p v-if="error" class="admin-records-message admin-records-error" role="alert">{{ error }}</p>
                     <p v-if="success" class="admin-records-message admin-records-success" role="status">{{ success }}</p>
                 </section>
@@ -191,6 +232,17 @@ export default {
         requestedPlayer: '',
         knownPlayers: [],
         levels: [],
+        recordLevels: [],
+        recordSubmissions: [],
+        recordDraft: {
+            levelPath: '',
+            date: new Date().toISOString().slice(0, 10),
+            percent: 100,
+            link: '',
+            hz: '',
+            phrase: '',
+            mobile: false,
+        },
         achievements: [],
         profile: null,
         profileLoaded: false,
@@ -332,7 +384,10 @@ export default {
             try {
                 this.accountInfo = await this.request('/api/account/me');
                 if (this.accountInfo.linkStatus === 'none') await this.loadPlayerNames();
-                if (this.accountInfo.linkStatus === 'approved') await this.loadProfile();
+                if (this.accountInfo.linkStatus === 'approved') {
+                    await this.loadProfile();
+                    await this.loadRecordSubmissions();
+                }
             } catch (error) {
                 this.error = error.message;
                 if (/session has expired|Authentication required/i.test(error.message)) this.store.account.signOut();
@@ -367,32 +422,40 @@ export default {
             }
         },
         async loadProfile() {
-            const [profiles, achievementData, levelsResult, runsResult] = await Promise.all([
+            const [profiles, leaderboardResult] = await Promise.all([
                 fetchPlayerProfiles(),
-                fetchAchievements(),
-                fetchList(),
-                fetchRuns(),
+                fetchLeaderboard(),
             ]);
-            if (!profiles || !achievementData || !levelsResult || !runsResult) {
+            if (!profiles || !leaderboardResult) {
                 throw new Error(this.$t('Could not load player profile data.'));
             }
+            const [leaderboard, , levelSummaries] = leaderboardResult;
+            this.recordLevels = levelSummaries
+                .filter((level) => level.path)
+                .map((level) => ({ path: level.path, name: level.level, rank: level.rank }));
             this.profile = profiles.players.find((item) =>
                 item.user.toLocaleLowerCase() === this.accountInfo.playerName.toLocaleLowerCase(),
             ) || null;
+            const player = leaderboard.find((entry) =>
+                entry.user.toLocaleLowerCase() === this.accountInfo.playerName.toLocaleLowerCase(),
+            );
             this.savedLogoPreview = '';
             this.savedBannerPreview = '';
-            this.achievements = achievementData.achievements;
-            this.levels = [...levelsResult, ...runsResult]
-                .map(([level], index) => level ? { name: level.name, rank: index + 1 } : null)
-                .filter(Boolean);
+            this.achievements = player?.achievements || [];
+            this.levels = getPlayerOwnedLevels(player)
+                .map(({ level: name, rank }) => ({ name, rank }));
             this.draft.color = this.profile?.color || '#999999';
             this.colorEnabled = Boolean(this.profile?.color);
             this.draft.title = this.profile?.title || '';
             this.draft.bio = this.profile?.bio || '';
             this.draft.theme = this.profile?.theme || 'classic';
             this.draft.linksText = (this.profile?.links || []).map((link) => `${link.label} | ${link.url}`).join('\n');
-            this.draft.featuredAchievements = [...(this.profile?.featuredAchievements || [])];
-            this.draft.featuredLevels = [...(this.profile?.featuredLevels || [])];
+            const earnedAchievementIds = new Set(this.achievements.map(({ id }) => id));
+            const earnedLevelKeys = new Set(this.levels.map(({ name }) => name.toLocaleLowerCase()));
+            this.draft.featuredAchievements = (this.profile?.featuredAchievements || [])
+                .filter((id) => earnedAchievementIds.has(id));
+            this.draft.featuredLevels = (this.profile?.featuredLevels || [])
+                .filter((name) => earnedLevelKeys.has(name.toLocaleLowerCase()));
             const sectionIds = profileSections.map(({ id }) => id);
             this.draft.sectionOrder = this.profile?.sections
                 ? this.profile.sections.filter((id) => sectionIds.includes(id))
@@ -404,6 +467,13 @@ export default {
                     : this.profile?.sections ? this.profile.sections.includes(id) : true,
             ]));
             this.profileLoaded = true;
+        },
+        async loadRecordSubmissions() {
+            const result = await this.request('/api/account/record-submissions');
+            this.recordSubmissions = result.submissions;
+        },
+        recordLevelName(path) {
+            return this.recordLevels.find((level) => level.path === path)?.name || path;
         },
         readImage(event, kind) {
             const file = event.target.files?.[0];
@@ -470,6 +540,14 @@ export default {
                 this.success = '';
                 return;
             }
+            const earnedAchievementIds = new Set(this.achievements.map(({ id }) => id));
+            const earnedLevelKeys = new Set(this.levels.map(({ name }) => name.toLocaleLowerCase()));
+            if (this.draft.featuredAchievements.some((id) => !earnedAchievementIds.has(id)) ||
+                this.draft.featuredLevels.some((name) => !earnedLevelKeys.has(name.toLocaleLowerCase()))) {
+                this.error = this.$t('You can only feature achievements earned and levels completed or verified by this player.');
+                this.success = '';
+                return;
+            }
             this.busy = true;
             this.error = '';
             this.success = '';
@@ -506,6 +584,35 @@ export default {
                 this.removeLogoFlag = false;
                 this.removeBannerFlag = false;
                 this.success = this.$t('Player profile saved.');
+            } catch (error) {
+                this.error = error.message;
+            } finally {
+                this.busy = false;
+            }
+        },
+        async submitRecord() {
+            this.busy = true;
+            this.error = '';
+            this.success = '';
+            try {
+                await this.submit('/api/account/record-submissions', {
+                    levelPath: this.recordDraft.levelPath,
+                    date: this.recordDraft.date,
+                    percent: this.recordDraft.percent,
+                    link: this.recordDraft.link,
+                    ...(this.recordDraft.hz !== '' ? { hz: this.recordDraft.hz } : {}),
+                    ...(this.recordDraft.phrase ? { phrase: this.recordDraft.phrase } : {}),
+                    ...(this.recordDraft.mobile ? { mobile: true } : {}),
+                });
+                this.recordDraft.levelPath = '';
+                this.recordDraft.date = new Date().toISOString().slice(0, 10);
+                this.recordDraft.percent = 100;
+                this.recordDraft.link = '';
+                this.recordDraft.hz = '';
+                this.recordDraft.phrase = '';
+                this.recordDraft.mobile = false;
+                await this.loadRecordSubmissions();
+                this.success = this.$t('Record submitted for review.');
             } catch (error) {
                 this.error = error.message;
             } finally {

@@ -1,4 +1,4 @@
-import { store } from "../main.js?v=accounts-3";
+import { store } from "../main.js?v=admin-sections-1";
 import { embed } from "../util.js";
 import { score } from "../score.js";
 import { fetchEditors, fetchList } from "../content.js";

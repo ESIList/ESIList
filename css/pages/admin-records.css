@@ -292,6 +292,20 @@
     display: flex;
     gap: 0.5rem;
 }
+.admin-record-submission-request {
+    align-items: flex-start;
+}
+.admin-record-submission-request > div:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.admin-record-submission-request > div:last-child {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+.admin-record-submission-request a {
+    color: var(--color-primary);
+}
 
 .admin-player-profiles-layout {
     display: grid;
@@ -597,29 +611,67 @@
 }
 
 .admin-records-categories {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    padding-bottom: 0.75rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    padding-bottom: 1rem;
     border-bottom: 1px solid var(--color-background-hover);
 }
 
-.admin-records-category {
-    min-height: 2.65rem;
-    padding: 0.55rem 1rem;
+.admin-records-category-section {
+    display: grid;
+    min-width: 0;
+    align-content: start;
+    gap: 0.65rem;
+    padding: 0.85rem;
     border: 1px solid var(--color-background-hover);
-    border-radius: 999px;
+    border-radius: 0.7rem;
     background: var(--color-surface);
+}
+
+.admin-records-category-section h2 {
+    color: var(--color-primary);
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.admin-records-category-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem;
+}
+
+.admin-records-category {
+    min-width: 0;
+    min-height: 2.5rem;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--color-background-hover);
+    border-radius: 0.5rem;
+    background: var(--color-background);
     color: var(--color-on-surface);
     cursor: pointer;
     font: inherit;
     font-weight: 700;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
 }
 
 .admin-records-category.active {
     border-color: var(--color-primary);
     background: var(--color-primary);
     color: var(--color-on-primary);
+}
+
+.admin-records-category:not(.active):hover {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+}
+
+.admin-records-category:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
 }
 
 .admin-records-create {
@@ -1096,15 +1148,23 @@
     }
 }
 
-@media (max-width: 420px) {
+@media (max-width: 760px) {
     .admin-records-categories {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 420px) {
+    .admin-records-category-section {
+        padding: 0.65rem;
+    }
+
+    .admin-records-category-list {
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .admin-records-category {
-        padding-inline: 0.25rem;
-        font-size: 0.72rem;
+        text-align: left;
     }
 }
 

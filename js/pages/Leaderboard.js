@@ -3,8 +3,9 @@ import { localize } from '../util.js';
 import { calculatePlayerAchievements } from '../achievements.mjs';
 import Spinner from '../components/Spinner.js';
 import filterRegistry, { resolveFilter } from "../components/List/Filters.js";
-import { store } from '../main.js?v=accounts-3';
+import { store } from '../main.js?v=admin-sections-1';
 import { getLevelRoute, getPlayerRoute } from '../route-paths.mjs';
+import { getPlayerOwnedLevels } from '../profile.mjs';
 
 
 let chart = null;
@@ -207,7 +208,7 @@ export default {
                                 <router-link
                                     v-for="level in featuredLevels(entry.user)"
                                     :key="level.level"
-                                    :to="getLevelRoute(level, allLevels)"
+                                    :to="featuredLevelRoute(level)"
                                 >#{{ level.rank }} {{ level.level }}</router-link>
                             </div>
                         </section>
@@ -782,11 +783,20 @@ export default {
 
         featuredLevels(playerName) {
             const selectedLevels = this.getPlayerProfile(playerName)?.featuredLevels || [];
+            const player = this.leaderboard.find((entry) =>
+                entry.user.toLocaleLowerCase() === String(playerName).toLocaleLowerCase(),
+            );
+            const ownedLevels = new Set(getPlayerOwnedLevels(player)
+                .map(({ level }) => level.toLocaleLowerCase()));
             return selectedLevels
                 .map((name) => this.allLevels.find((level) =>
                     level.level.toLocaleLowerCase() === name.toLocaleLowerCase(),
                 ))
-                .filter(Boolean);
+                .filter((level) => level && ownedLevels.has(level.level.toLocaleLowerCase()));
+        },
+
+        featuredLevelRoute(level) {
+            return getLevelRoute(level, this.allLevels);
         },
 
         formatLeaderboardDate(value) {

@@ -206,6 +206,7 @@ export async function fetchLeaderboard(levelList, achievementData, packData) {
         .filter(Boolean)
         .map((level) => ({
             id: level.id,
+            path: level.path,
             level: level.name,
             rank: level.rank,
             link: level.verification || '#',

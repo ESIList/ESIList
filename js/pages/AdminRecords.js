@@ -3,7 +3,8 @@ import filterRegistry, { normalizeFilterId } from '../components/List/Filters.js
 import { fetchAchievements, fetchLeaderboard, fetchList, fetchPacks, fetchPlayerProfiles, fetchRuns } from '../content.js';
 import { validateAchievementData, normalizeAchievementPlayer, calculatePlayerAchievements, achievementRuleTypes, getAchievementRules } from '../achievements.mjs';
 import { normalizePackValue, validatePackData } from '../packs.mjs';
-import { store } from '../main.js?v=accounts-3';
+import { getPlayerOwnedLevels } from '../profile.mjs';
+import { store } from '../main.js?v=admin-sections-1';
 
 const levelNamePattern = /^[A-Za-z0-9][A-Za-z0-9 _'-]{0,99}$/;
 const achievementRuleDescriptions = {
@@ -130,17 +131,26 @@ export default {
 
                 <section v-else class="admin-records-editor">
                     <p class="admin-records-hint">{{ $t('Changes are committed directly to the repository.') }}</p>
-                    <div class="admin-records-categories" role="group" :aria-label="$t('Submission type')">
-                        <button
-                            v-for="category in categories"
-                            :key="category.id"
-                            class="admin-records-category"
-                            :class="{ active: selectedCategory === category.id }"
-                            type="button"
-                            :aria-pressed="selectedCategory === category.id"
-                            @click="selectCategory(category.id)"
-                            :disabled="busy"
-                        >{{ $t(category.label) }}</button>
+                    <div class="admin-records-categories">
+                        <section
+                            v-for="group in categoryGroups"
+                            :key="group.id"
+                            class="admin-records-category-section"
+                        >
+                            <h2>{{ $t(group.label) }}</h2>
+                            <div class="admin-records-category-list" role="group" :aria-label="$t(group.label)">
+                                <button
+                                    v-for="category in group.categories"
+                                    :key="category.id"
+                                    class="admin-records-category"
+                                    :class="{ active: selectedCategory === category.id }"
+                                    type="button"
+                                    :aria-pressed="selectedCategory === category.id"
+                                    @click="selectCategory(category.id)"
+                                    :disabled="busy"
+                                >{{ $t(category.label) }}</button>
+                            </div>
+                        </section>
                     </div>
                     <section v-if="selectedCategory === 'changelog'" class="admin-records-changelog-manager">
                         <form class="admin-records-changelog-form" @submit.prevent="addChangelogEntry">
@@ -261,6 +271,39 @@ export default {
                             </div>
                         </article>
                     </section>
+                    <section v-else-if="selectedCategory === 'record-submissions'" class="admin-records-site-settings">
+                        <h2>{{ $t('Record submissions') }}</h2>
+                        <p class="admin-records-hint">{{ $t('Review player-submitted records. Approval adds the record to the existing level file.') }}</p>
+                        <p v-if="!recordSubmissions.length && recordSubmissionsLoaded" class="admin-records-hint">
+                            {{ $t('There are no record submissions awaiting review.') }}
+                        </p>
+                        <article v-for="submission in recordSubmissions" :key="submission.id" class="admin-player-link-request admin-record-submission-request">
+                            <div>
+                                <strong>{{ submission.playerName }} · {{ submission.levelPath }}</strong>
+                                <span>{{ submission.username }} · {{ submission.record.date }} · {{ submission.record.percent }}%</span>
+                                <span v-if="submission.record.hz">{{ submission.record.hz }} Hz</span>
+                                <span v-if="submission.record.phrase">{{ submission.record.phrase }}</span>
+                                <span v-if="submission.record.mobile">{{ $t('Played on mobile') }}</span>
+                                <a v-if="submission.record.link && submission.record.link !== 'No video'" :href="submission.record.link" target="_blank" rel="noopener noreferrer">{{ $t('Watch submitted video') }}</a>
+                                <span v-else>{{ $t('No video') }}</span>
+                                <small>{{ $t(submission.status) }}</small>
+                            </div>
+                            <div>
+                                <button
+                                    class="admin-records-button"
+                                    type="button"
+                                    :disabled="busy || !canReviewRecordSubmission(submission)"
+                                    @click="resolveRecordSubmission(submission, 'approve')"
+                                >{{ $t('Approve') }}</button>
+                                <button
+                                    class="admin-records-button admin-records-button-danger"
+                                    type="button"
+                                    :disabled="busy || submission.status !== 'pending'"
+                                    @click="resolveRecordSubmission(submission, 'reject')"
+                                >{{ $t('Reject') }}</button>
+                            </div>
+                        </article>
+                    </section>
                     <section v-else-if="selectedCategory === 'account-recovery'" class="admin-records-site-settings">
                         <h2>{{ $t('Account recovery') }}</h2>
                         <p class="admin-records-hint">{{ $t('Verify the requester through a trusted channel before issuing a reset link.') }}</p>
@@ -369,16 +412,19 @@ export default {
                             <label>
                                 {{ $t('Featured achievements') }}
                                 <select v-model="playerProfileDraft.featuredAchievements" multiple size="4" :disabled="busy || !playerProfileDraft.user">
+                                    <option v-if="!profileAchievements.length" disabled>{{ $t('No earned achievements available.') }}</option>
                                     <option v-for="achievement in profileAchievements" :key="achievement.id" :value="achievement.id">{{ achievement.icon }} {{ achievement.name }}</option>
                                 </select>
                             </label>
-                            <p class="admin-records-hint">{{ $t('Select up to three achievements and levels.') }}</p>
+                            <p class="admin-records-hint">{{ $t('Only unlocked achievements and completed or verified levels can be featured.') }}</p>
                             <label>
                                 {{ $t('Featured levels') }}
                                 <select v-model="playerProfileDraft.featuredLevels" multiple size="5" :disabled="busy || !playerProfileDraft.user">
-                                    <option v-for="level in levelEntries" :key="level.name" :value="level.name">#{{ level.rank }} {{ level.name }}</option>
+                                    <option v-if="!profileEligibleLevels.length" disabled>{{ $t('No completed or verified levels available.') }}</option>
+                                    <option v-for="level in profileEligibleLevels" :key="level.name" :value="level.name">#{{ level.rank }} {{ level.name }}</option>
                                 </select>
                             </label>
+                            <p class="admin-records-hint">{{ $t('Select up to three achievements and levels.') }}</p>
                             <fieldset class="admin-player-profile-sections">
                                 <legend>{{ $t('Profile sections') }}</legend>
                                 <div v-for="(section, index) in orderedPlayerProfileSections" :key="section.id" class="admin-player-profile-section">
@@ -991,16 +1037,41 @@ export default {
         authorized: store.account.role === 'admin',
         username: '',
         password: '',
-        categories: [
-            { id: 'verifications', label: 'Verifications' },
-            { id: 'records', label: 'Records' },
-            { id: 'changelog', label: 'Changelog' },
-            { id: 'site-settings', label: 'Site settings' },
-            { id: 'account-links', label: 'Player link requests' },
-            { id: 'account-recovery', label: 'Account recovery' },
-            { id: 'player-profiles', label: 'Player profiles' },
-            { id: 'packs', label: 'Packs' },
-            { id: 'achievements', label: 'Achievements' },
+        categoryGroups: [
+            {
+                id: 'levels-records',
+                label: 'Levels & records',
+                categories: [
+                    { id: 'verifications', label: 'Verifications' },
+                    { id: 'records', label: 'Records' },
+                    { id: 'record-submissions', label: 'Record submissions' },
+                ],
+            },
+            {
+                id: 'player-accounts',
+                label: 'Player accounts',
+                categories: [
+                    { id: 'account-links', label: 'Player link requests' },
+                    { id: 'account-recovery', label: 'Account recovery' },
+                    { id: 'player-profiles', label: 'Player profiles' },
+                ],
+            },
+            {
+                id: 'progress-rewards',
+                label: 'Progress & rewards',
+                categories: [
+                    { id: 'packs', label: 'Packs' },
+                    { id: 'achievements', label: 'Achievements' },
+                ],
+            },
+            {
+                id: 'site',
+                label: 'Site',
+                categories: [
+                    { id: 'changelog', label: 'Changelog' },
+                    { id: 'site-settings', label: 'Site settings' },
+                ],
+            },
         ],
         selectedCategory: 'verifications',
         levels: [],
@@ -1052,8 +1123,11 @@ export default {
         siteSettingsLoaded: false,
         playerProfiles: { players: [] },
         playerProfilesLoaded: false,
+        profileLeaderboard: [],
         pendingPlayerLinks: [],
         playerLinksLoaded: false,
+        recordSubmissions: [],
+        recordSubmissionsLoaded: false,
         recoveryUsername: '',
         recoveryLink: '',
         playerProfileDraft: {
@@ -1068,7 +1142,6 @@ export default {
             visibleSections: { summary: true, graph: true, achievements: true, packs: true, levels: true },
             sectionOrder: ['summary', 'graph', 'achievements', 'packs', 'levels'],
         },
-        profileAchievements: [],
         playerProfileSections: [
             { id: 'summary', label: 'Statistics' },
             { id: 'graph', label: 'Points graph' },
@@ -1093,6 +1166,9 @@ export default {
         achievementPlayers: [],
     }),
     computed: {
+        categories() {
+            return this.categoryGroups.flatMap((group) => group.categories);
+        },
         categoryItems() {
             if (this.selectedCategory === 'verifications') {
                 const listedLevels = new Set(this.levels.map((level) => level.toLocaleLowerCase()));
@@ -1154,6 +1230,17 @@ export default {
             const name = this.playerProfileDraft.user.toLocaleLowerCase();
             return this.playerProfiles.players.find((player) => player.user.toLocaleLowerCase() === name) || null;
         },
+        selectedPlayerLeaderboardEntry() {
+            const name = this.playerProfileDraft.user.toLocaleLowerCase();
+            return this.profileLeaderboard.find((player) => player.user.toLocaleLowerCase() === name) || null;
+        },
+        profileAchievements() {
+            return this.selectedPlayerLeaderboardEntry?.achievements || [];
+        },
+        profileEligibleLevels() {
+            return getPlayerOwnedLevels(this.selectedPlayerLeaderboardEntry)
+                .map(({ level: name, rank }) => ({ name, rank }));
+        },
         playerLogoPreview() {
             if (this.playerLogoUpload) return this.playerLogoUpload.dataUrl;
             if (this.removePlayerLogo) return '';
@@ -1182,7 +1269,7 @@ export default {
         },
         playerProfilePreviewLevels() {
             return this.playerProfileDraft.featuredLevels
-                .map((name) => this.levelEntries.find((level) =>
+                .map((name) => this.profileEligibleLevels.find((level) =>
                     level.name.toLocaleLowerCase() === name.toLocaleLowerCase(),
                 ))
                 .filter(Boolean);
@@ -1374,6 +1461,7 @@ export default {
             if (category === 'changelog') await this.loadChangelog();
             if (category === 'site-settings') await this.loadSiteSettings();
             if (category === 'account-links') await this.loadPlayerLinks();
+            if (category === 'record-submissions') await this.loadRecordSubmissions();
             if (category === 'player-profiles') await this.loadPlayerProfiles();
             if (category === 'packs') await this.loadPacks();
             if (category === 'achievements') await this.loadAchievements();
@@ -1417,6 +1505,44 @@ export default {
                 this.playerLinksLoaded = true;
             } catch (error) {
                 this.error = error.message;
+            } finally {
+                this.busy = false;
+            }
+        },
+        async loadRecordSubmissions() {
+            this.busy = true;
+            this.recordSubmissionsLoaded = false;
+            try {
+                const result = await this.request('/api/admin/record-submissions');
+                this.recordSubmissions = result.submissions;
+                this.recordSubmissionsLoaded = true;
+            } catch (error) {
+                this.error = error.message;
+            } finally {
+                this.busy = false;
+            }
+        },
+        canReviewRecordSubmission(submission) {
+            if (submission.status === 'pending') return true;
+            if (submission.status !== 'processing' || !submission.reviewedAt) return false;
+            return Date.now() - new Date(submission.reviewedAt).getTime() >= 5 * 60 * 1000;
+        },
+        async resolveRecordSubmission(submission, action) {
+            this.busy = true;
+            this.error = '';
+            this.success = '';
+            try {
+                await this.request(`/api/admin/record-submissions/${encodeURIComponent(submission.id)}`, {
+                    method: 'POST',
+                    body: JSON.stringify({ action }),
+                });
+                this.recordSubmissions = this.recordSubmissions.filter((item) => item.id !== submission.id);
+                this.success = this.$t(action === 'approve' ? 'Record submission approved.' : 'Record submission rejected.');
+            } catch (error) {
+                this.error = error.message;
+                if (/already being reviewed|no longer pending/i.test(error.message)) {
+                    await this.loadRecordSubmissions();
+                }
             } finally {
                 this.busy = false;
             }
@@ -1474,8 +1600,12 @@ export default {
             this.playerProfileDraft.linksText = (profile?.links || [])
                 .map((link) => `${link.label} | ${link.url}`)
                 .join('\n');
-            this.playerProfileDraft.featuredAchievements = [...(profile?.featuredAchievements || [])];
-            this.playerProfileDraft.featuredLevels = [...(profile?.featuredLevels || [])];
+            const earnedAchievementIds = new Set(this.profileAchievements.map(({ id }) => id));
+            const earnedLevelKeys = new Set(this.profileEligibleLevels.map(({ name }) => name.toLocaleLowerCase()));
+            this.playerProfileDraft.featuredAchievements = (profile?.featuredAchievements || [])
+                .filter((id) => earnedAchievementIds.has(id));
+            this.playerProfileDraft.featuredLevels = (profile?.featuredLevels || [])
+                .filter((name) => earnedLevelKeys.has(name.toLocaleLowerCase()));
             const sectionIds = this.playerProfileSections.map(({ id }) => id);
             this.playerProfileDraft.sectionOrder = profile?.sections
                 ? profile.sections.filter((id) => sectionIds.includes(id))
@@ -1499,12 +1629,14 @@ export default {
             this.busy = true;
             this.error = '';
             try {
-                const profiles = await fetchPlayerProfiles();
+                const [profiles, leaderboardResult] = await Promise.all([
+                    fetchPlayerProfiles(),
+                    fetchLeaderboard(),
+                ]);
                 if (!profiles) throw new Error(this.$t('Could not load player profiles.'));
                 this.playerProfiles = profiles;
-                const achievements = await fetchAchievements();
-                if (!achievements) throw new Error(this.$t('Could not load achievement data.'));
-                this.profileAchievements = achievements.achievements;
+                if (!leaderboardResult) throw new Error(this.$t('Could not load player profile data.'));
+                [this.profileLeaderboard] = leaderboardResult;
                 this.playerProfilesLoaded = true;
                 if (this.playerProfileDraft.user) this.selectPlayerProfile();
             } catch (error) {
@@ -1622,6 +1754,14 @@ export default {
             if (this.playerProfileDraft.featuredAchievements.length > 3 ||
                 this.playerProfileDraft.featuredLevels.length > 3) {
                 this.error = this.$t('Select up to three achievements and levels.');
+                this.success = '';
+                return;
+            }
+            const earnedAchievementIds = new Set(this.profileAchievements.map(({ id }) => id));
+            const earnedLevelKeys = new Set(this.profileEligibleLevels.map(({ name }) => name.toLocaleLowerCase()));
+            if (this.playerProfileDraft.featuredAchievements.some((id) => !earnedAchievementIds.has(id)) ||
+                this.playerProfileDraft.featuredLevels.some((name) => !earnedLevelKeys.has(name.toLocaleLowerCase()))) {
+                this.error = this.$t('You can only feature achievements earned and levels completed or verified by this player.');
                 this.success = '';
                 return;
             }
