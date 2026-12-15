@@ -25,5 +25,13 @@
             "reason": "Added to the List"
         }
     ],
-    "records": []
+    "records": [
+        {
+            "user": "ninjedu",
+            "date": "2026-12-11",
+            "link": "https://youtu.be/YswNWPK2g58?si=LsutUkpeNDgWJDwK",
+            "percent": 100,
+            "hz": 240
+        }
+    ]
 }
