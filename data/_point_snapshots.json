@@ -12002,8 +12002,8 @@
       "date": "2026-12-27",
       "players": {
         "cauri": {
-          "total": 6270.908,
-          "levelPoints": 6120.908,
+          "total": 6283.536,
+          "levelPoints": 6133.536,
           "achievementPoints": 150,
           "levelCount": 68,
           "levels": {
@@ -12151,6 +12151,10 @@
               "points": 56.197,
               "type": "verified"
             },
+            "ROBOTCHIEF EXPOSAL": {
+              "points": 51.22,
+              "type": "verified"
+            },
             "BROKEN SIGNAL": {
               "points": 50.022,
               "type": "verified"
@@ -12201,10 +12205,6 @@
             },
             "HELIOS": {
               "points": 39.556,
-              "type": "verified"
-            },
-            "ROBOTCHIEF EXPOSAL": {
-              "points": 38.592,
               "type": "verified"
             },
             "MAKE IT DROP": {
@@ -12282,8 +12282,8 @@
           }
         },
         "itzniw": {
-          "total": 3358.507,
-          "levelPoints": 3213.507,
+          "total": 3345.879,
+          "levelPoints": 3200.879,
           "achievementPoints": 145,
           "levelCount": 61,
           "levels": {
@@ -12387,12 +12387,12 @@
               "points": 55.366,
               "type": "verified"
             },
-            "ACROPOLIX": {
-              "points": 51.22,
-              "type": "verified"
-            },
             "BOSON": {
               "points": 44.091,
+              "type": "verified"
+            },
+            "ACROPOLIX": {
+              "points": 38.592,
               "type": "verified"
             },
             "THE ULTIMATE RETURN": {
@@ -12653,11 +12653,11 @@
               "points": 52.473,
               "type": "completed"
             },
-            "ACROPOLIX": {
+            "ROBOTCHIEF EXPOSAL": {
               "points": 51.22,
               "type": "completed"
             },
-            "ROBOTCHIEF EXPOSAL": {
+            "ACROPOLIX": {
               "points": 38.592,
               "type": "completed"
             },
