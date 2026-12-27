@@ -1,0 +1,33 @@
+{
+    "id": 75206202,
+    "name": "FIREWORK",
+    "subtitle": "-",
+    "author": "TrickGMD",
+    "verifier": "cauri",
+    "aredl": "#55",
+    "verificationDate": "2026-12-24",
+    "packs": [],
+    "filters": [
+        "high-cps",
+        "fast-paced",
+        "flow",
+        "chokepoints",
+        "nerve-control",
+        "overall",
+        "unbalanced",
+        "clicksync",
+        "xl",
+        "2.1"
+    ],
+    "verification": "https://youtu.be/lQc2EOVcpGI",
+    "percentToQualify": "100",
+    "positionHistory": [
+        {
+            "date": "27-12-2026",
+            "change": null,
+            "position": 1,
+            "reason": "Added to the List"
+        }
+    ],
+    "records": []
+}

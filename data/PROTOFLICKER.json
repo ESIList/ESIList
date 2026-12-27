@@ -24,6 +24,12 @@
             "change": null,
             "position": 42,
             "reason": "Placed PROTOFLICKER at #42"
+        },
+        {
+            "date": "27-12-2026",
+            "change": -1,
+            "position": 43,
+            "reason": "Placed FIREWORK at #1"
         }
     ],
     "records": []
