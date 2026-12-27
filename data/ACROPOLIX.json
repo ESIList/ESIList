@@ -20,7 +20,7 @@
     "positionHistory": [
         {
             "date": "10-12-2026",
-            "change": null,
+            "change": 0,
             "position": 70,
             "reason": "Added to the List"
         },
