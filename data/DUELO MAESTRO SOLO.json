@@ -1,0 +1,27 @@
+{
+    "id": 23298409,
+    "name": "DUELO MAESTRO (Solo)",
+    "subtitle": "-",
+    "author": "Nacho21",
+    "verifier": "ninjedu",
+    "aredl": "Legacy",
+    "verificationDate": "2026-12-21",
+    "packs": [],
+    "filters": [
+        "2p",
+        "unbalanced",
+        "xl",
+        "2.0"
+    ],
+    "verification": "https://youtu.be/835gvJy8XBQ",
+    "percentToQualify": "100",
+    "positionHistory": [
+        {
+            "date": "27-12-2026",
+            "change": null,
+            "position": 127,
+            "reason": "Added to the List"
+        }
+    ],
+    "records": []
+}
