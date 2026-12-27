@@ -6,6 +6,7 @@
     "verifier": "ninjedu",
     "aredl": "#1622",
     "verificationDate": "2026-12-03",
+    "packs": [],
     "filters": [
         "duals",
         "chokepoints",
@@ -67,5 +68,13 @@
             "reason": "Placed FIREWORK at #1"
         }
     ],
-    "records": []
+    "records": [
+        {
+            "user": "ninjedu",
+            "date": "2026-12-23",
+            "link": "https://youtu.be/wzAquO7FSTc",
+            "percent": 100,
+            "hz": 240
+        }
+    ]
 }
