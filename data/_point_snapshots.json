@@ -12616,10 +12616,10 @@
           }
         },
         "Ninjedu": {
-          "total": 549.581,
-          "levelPoints": 474.581,
+          "total": 588.173,
+          "levelPoints": 513.173,
           "achievementPoints": 75,
-          "levelCount": 15,
+          "levelCount": 16,
           "levels": {
             "REVERENCE": {
               "points": 54.575,
@@ -12655,6 +12655,10 @@
             },
             "ACROPOLIX": {
               "points": 51.22,
+              "type": "completed"
+            },
+            "ROBOTCHIEF EXPOSAL": {
+              "points": 38.592,
               "type": "completed"
             },
             "NIWA": {
