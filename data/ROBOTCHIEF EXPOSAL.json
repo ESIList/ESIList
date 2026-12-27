@@ -93,6 +93,12 @@
             "change": -1,
             "position": 88,
             "reason": "Placed FIREWORK at #1"
+        },
+        {
+            "date": "27-12-2026",
+            "change": 17,
+            "position": 71,
+            "reason": "ACROPOLIX and ROBOTCHIEF EXPOSAL have been swapped, with now ROBOTCHIEF EXPOSAL sitting above at #71"
         }
     ],
     "records": [
